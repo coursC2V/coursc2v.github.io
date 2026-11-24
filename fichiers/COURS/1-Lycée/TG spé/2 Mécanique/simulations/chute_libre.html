@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chute libre : mouvement dans un champ de pesanteur uniforme</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #12141a;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1;
+    --P1: #4a9eff; --P2: #f472b6; --P3: #34d399; --accent: #4a9eff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; min-height: 100vh; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto; }
+  @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .card .lbl { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  canvas { display: block; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--plot); }
+  #traj { height: 460px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .panel h2 { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .panel h2 label { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .qty { display: grid; grid-template-columns: 150px 1fr 82px; align-items: center; gap: 8px; font-size: 13px; }
+  .qty input[type=range] { width: 100%; min-width: 0; }
+  .qty output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .res { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .res .val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button { background: var(--plot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.primary { border-color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .off { opacity: 0.45; }
+</style>
+</head>
+<body>
+
+<h1>Chute libre : mouvement d'un projectile dans un champ de pesanteur uniforme (g = 9,81 m·s⁻²)</h1>
+
+<div class="layout">
+  <div class="col">
+    <canvas id="traj"></canvas>
+    <div class="row">
+      <button class="primary" id="btnLancer">Lancer</button>
+      <button id="btnPause">Pause</button>
+      <button id="btnRaz">Réinitialiser</button>
+      <span class="note" id="tOut">t = 0,00 s</span>
+    </div>
+    <p class="note">Frottements de l'air négligés : le système n'est soumis qu'à son poids. Origine O au sol, à la verticale du point de lancement ; axe (Ox) horizontal, axe (Oy) vertical vers le haut. Portée : distance horizontale parcourue jusqu'au sol. Flèche : altitude maximale atteinte, mesurée depuis le sol. Durée : durée du mouvement jusqu'au sol.</p>
+  </div>
+  <div class="col" id="panneaux"></div>
+</div>
+
+<script>
+const g = 9.81;
+const COUL = ["--P1", "--P2", "--P3"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const DEF = [
+  { on: true,  m: 1.0, v0: 15, a: 45, h: 0 },
+  { on: true,  m: 1.0, v0: 15, a: 30, h: 0 },
+  { on: false, m: 1.0, v0: 15, a: 60, h: 0 }
+];
+const P = DEF.map(d => Object.assign({}, d));
+const fr = (x, n) => x.toFixed(n).replace(".", ",").replace("-", "−");
+
+function caract(p) {
+  const r = p.a * Math.PI / 180, vx = p.v0 * Math.cos(r), vy = p.v0 * Math.sin(r);
+  const tf = (vy + Math.sqrt(vy * vy + 2 * g * p.h)) / g;
+  const fleche = vy > 0 ? p.h + vy * vy / (2 * g) : p.h;
+  return { vx, vy, tf, portee: vx * tf, fleche, ts: vy > 0 ? vy / g : 0 };
+}
+function pos(p, c, t) { t = Math.min(t, c.tf); return [c.vx * t, p.h + c.vy * t - 0.5 * g * t * t]; }
+
+// ---- panneaux de réglage ----
+const champs = [
+  ["m", "Masse m", 0.1, 10, 0.1, x => fr(x, 1) + " kg"],
+  ["v0", "Vitesse initiale v₀", 0, 30, 0.5, x => fr(x, 1) + " m·s⁻¹"],
+  ["a", "Angle de tir α", -90, 90, 1, x => x + " °"],
+  ["h", "Hauteur de départ h", 0, 50, 0.5, x => fr(x, 1) + " m"]
+];
+const zone = document.getElementById("panneaux");
+P.forEach((p, k) => {
+  const d = document.createElement("div"); d.className = "panel"; d.id = "pan" + k;
+  let html = `<h2><span class="dot" style="background:${COUL[k]}"></span>Projectile ${k + 1}<label><input type="checkbox" id="on${k}" ${p.on ? "checked" : ""}> lancer ce projectile</label></h2>`;
+  champs.forEach(([c, nom, mn, mx, st]) => {
+    html += `<label class="qty"><span>${nom}</span><input type="range" id="${c}${k}" min="${mn}" max="${mx}" step="${st}" value="${p[c]}"><output id="o${c}${k}"></output></label>`;
+  });
+  html += `<div class="res"><div class="card"><div class="lbl">Portée</div><div class="val" id="po${k}">—</div></div><div class="card"><div class="lbl">Flèche</div><div class="val" id="fl${k}">—</div></div><div class="card"><div class="lbl">Durée</div><div class="val" id="du${k}">—</div></div></div>`;
+  d.innerHTML = html; zone.appendChild(d);
+  champs.forEach(([c, , , , , f]) => {
+    const el = document.getElementById(c + k);
+    el.addEventListener("input", () => { p[c] = parseFloat(el.value); maj(); raz(); });
+  });
+  document.getElementById("on" + k).addEventListener("change", e => { p.on = e.target.checked; maj(); raz(); });
+});
+const note = document.createElement("p"); note.className = "note";
+note.textContent = "La masse n'intervient pas dans les équations horaires : sans frottement, le mouvement est le même quelle que soit la masse.";
+zone.appendChild(note);
+
+function maj() {
+  P.forEach((p, k) => {
+    champs.forEach(([c, , , , , f]) => { document.getElementById("o" + c + k).textContent = f(p[c]); });
+    const c = caract(p);
+    document.getElementById("po" + k).textContent = fr(c.portee, 2) + " m";
+    document.getElementById("fl" + k).textContent = fr(c.fleche, 2) + " m";
+    document.getElementById("du" + k).textContent = fr(c.tf, 2) + " s";
+    document.getElementById("pan" + k).classList.toggle("off", !p.on);
+  });
+}
+
+// ---- dessin ----
+const cv = document.getElementById("traj"), ctx = cv.getContext("2d");
+let t = 0, enCours = false, pause = false, last = null;
+
+function echelle() {
+  let xmax = 1, ymax = 1;
+  P.forEach(p => { if (!p.on) return; const c = caract(p); xmax = Math.max(xmax, c.portee); ymax = Math.max(ymax, c.fleche); });
+  const pas = v => { const e = Math.pow(10, Math.floor(Math.log10(v))); const r = v / e; return (r <= 2 ? 0.2 : r <= 5 ? 0.5 : 1) * e; };
+  return { xmax: xmax * 1.08, ymax: ymax * 1.12, px: pas(xmax * 1.08), py: pas(ymax * 1.12) };
+}
+function dessine() {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const m = { l: 56, r: 16, t: 16, b: 40 }, e = echelle();
+  // repère orthonormé : même échelle sur les deux axes
+  const k = Math.min((W - m.l - m.r) / e.xmax, (H - m.t - m.b) / e.ymax);
+  const X = x => m.l + x * k, Y = y => H - m.b - y * k;
+  ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = "#8b93a1"; ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+  const xm = (W - m.l - m.r) / k, ym = (H - m.t - m.b) / k;
+  for (let x = 0; x <= xm + 1e-9; x += e.px) { ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(ym)); ctx.stroke(); ctx.textAlign = "center"; ctx.fillText(fr(x, e.px < 1 ? 2 : 0), X(x), H - m.b + 15); }
+  for (let y = 0; y <= ym + 1e-9; y += e.py) { ctx.beginPath(); ctx.moveTo(X(0), Y(y)); ctx.lineTo(X(xm), Y(y)); ctx.stroke(); ctx.textAlign = "right"; ctx.fillText(fr(y, e.py < 1 ? 2 : 0), m.l - 6, Y(y) + 4); }
+  ctx.strokeStyle = "#8b93a1"; ctx.beginPath(); ctx.moveTo(X(0), Y(ym)); ctx.lineTo(X(0), Y(0)); ctx.lineTo(X(xm), Y(0)); ctx.stroke();
+  ctx.textAlign = "right"; ctx.fillText("x (m)", W - m.r, H - 6); ctx.textAlign = "left"; ctx.fillText("y (m)", 6, m.t + 2);
+  ctx.fillStyle = "#3a2f22"; ctx.fillRect(X(0), Y(0) + 1, X(xm) - X(0), 3);
+  P.forEach((p, i) => {
+    if (!p.on) return;
+    const c = caract(p), col = COUL[i];
+    // trajectoire complète en pointillés
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = col + "66"; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let s = 0; s <= 200; s++) { const [x, y] = pos(p, c, c.tf * s / 200); s ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // trajectoire parcourue
+    const tt = Math.min(t, c.tf);
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+    for (let s = 0; s <= 200; s++) { const [x, y] = pos(p, c, tt * s / 200); s ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+    ctx.stroke();
+    // sommet (flèche) et point d'impact (portée)
+    if (c.vy > 0) { const [xs, ys] = pos(p, c, c.ts); ctx.fillStyle = col; ctx.fillRect(X(xs) - 3, Y(ys) - 3, 6, 6); }
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(X(c.portee), Y(0) - 6); ctx.lineTo(X(c.portee), Y(0) + 6); ctx.stroke();
+    // vecteur vitesse initiale
+    const r = p.a * Math.PI / 180, L = 18 + p.v0 * 1.6;
+    ctx.beginPath(); ctx.moveTo(X(0), Y(p.h)); ctx.lineTo(X(0) + L * Math.cos(r), Y(p.h) - L * Math.sin(r)); ctx.stroke();
+    // projectile (rayon croissant avec la masse)
+    const [x, y] = pos(p, c, tt), rad = 4 + 2.2 * Math.cbrt(p.m);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), Y(y), rad, 0, 2 * Math.PI); ctx.fill();
+  });
+  document.getElementById("tOut").textContent = "t = " + fr(t, 2) + " s";
+}
+function tmax() { let m = 0; P.forEach(p => { if (p.on) m = Math.max(m, caract(p).tf); }); return m; }
+function boucle(ts) {
+  if (!enCours) return;
+  if (last !== null && !pause) t += (ts - last) / 1000;
+  last = ts;
+  if (t >= tmax()) { t = tmax(); enCours = false; }
+  dessine();
+  if (enCours) requestAnimationFrame(boucle);
+}
+function raz() { enCours = false; t = 0; last = null; dessine(); }
+document.getElementById("btnLancer").onclick = () => { t = 0; last = null; pause = false; enCours = true; document.getElementById("btnPause").textContent = "Pause"; requestAnimationFrame(boucle); };
+document.getElementById("btnPause").onclick = () => { if (!enCours) return; pause = !pause; document.getElementById("btnPause").textContent = pause ? "Reprendre" : "Pause"; };
+document.getElementById("btnRaz").onclick = () => {
+  P.forEach((p, k) => { Object.assign(p, DEF[k]); champs.forEach(([c]) => document.getElementById(c + k).value = p[c]); document.getElementById("on" + k).checked = p.on; });
+  maj(); raz();
+};
+window.addEventListener("resize", dessine);
+maj(); dessine();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optique géométrique – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Optique géométrique – Terminale spécialité</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Modèle de la lunette afocale (p. 5-6) ; II – Image d’un objet AB à l’infini (p. 7-8) ; III – Grossissement (p. 9-10) ===== */
+ ["Quels objets une lunette astronomique permet-elle d’observer en améliorant les performances de l’œil humain ?", "Des objets situés à l’infini.", 5],
+ ["De quelles deux façons une lunette astronomique améliore-t-elle les performances de l’œil humain qui observe des objets situés à l’infini ?", "Elle les rend plus lumineux (observation d’une étoile invisible à l’œil nu) ou elle les grossit en augmentant l’angle sous lequel ils sont vus.", 5],
+ ["Par quoi modélise-t-on une lunette astronomique ?", "Par deux lentilles minces convergentes.", 5],
+ ["Dans le modèle de la lunette astronomique à deux lentilles minces convergentes, comment s’appelle la lentille par laquelle les rayons lumineux rentrent ?", "L’objectif.", 5],
+ ["Dans le modèle de la lunette astronomique à deux lentilles minces convergentes, comment s’appelle la lentille par laquelle les rayons lumineux ressortent, du côté de l’œil ?", "L’oculaire.", 5],
+ ["Dans une lunette astronomique afocale, quelle est la position du foyer image F<sub>1</sub>′ de l’objectif par rapport au foyer objet F<sub>2</sub> de l’oculaire ?", "Ils sont confondus : F<sub>1</sub>′ = F<sub>2</sub>.", 5],
+ ["Comment note-t-on la distance focale de l’objectif et celle de l’oculaire d’une lunette astronomique ?", "$f$<sub>1</sub>′ pour l’objectif et $f$<sub>2</sub>′ pour l’oculaire.", "5 et 13"],
+ ["Dans une lunette astronomique modélisée par deux lentilles minces convergentes, laquelle des deux lentilles, de l’objectif ou de l’oculaire, a la plus grande distance focale ?", "L’objectif (côté objet, grande distance focale) ; l’oculaire (côté œil) a la faible distance focale.", "5 et 13"],
+ ["Que devient un faisceau de rayons incidents parallèles entre eux après la traversée d’une lunette afocale ?", "Il émerge de la lunette en rayons parallèles entre eux.", 6],
+ ["Où se trouve l’image, à travers une lunette afocale, d’un objet situé à l’infini ?", "À l’infini.", 6],
+ ["Quel avantage présente, pour l’œil, l’observation de l’image à la sortie d’une lunette afocale ?", "L’œil n’a pas besoin d’accommoder : il ne se fatigue pas, et les observations sont plus agréables.", 6],
+ ["Un objet A est placé à l’infini sur l’axe optique d’une lunette afocale. Où se trouve l’image intermédiaire A<sub>1</sub> donnée par l’objectif ?", "Au foyer image F<sub>1</sub>′ de l’objectif (le rayon issu de A qui suit l’axe n’est pas dévié).", "6 et 13"],
+ ["Un objet A est placé à l’infini sur l’axe optique d’une lunette afocale. Où se trouve l’image finale A<sub>2</sub> ?", "Sur l’axe, à l’infini : comme F<sub>1</sub>′ = F<sub>2</sub>, les rayons issus de A<sub>1</sub> émergent de l’oculaire parallèles à l’axe.", "6 et 13"],
+ ["Pourquoi l’image d’un objet situé à l’infini est-elle perçue plus lumineuse à travers une lunette afocale qu’à l’œil nu ?", "L’objectif a un diamètre plus grand que la pupille de l’œil : il recueille plus de lumière et la concentre dans un faisceau cylindrique de plus petit diamètre qui entre dans l’œil ; la puissance reçue par la rétine augmente.", "6 et 13"],
+ ["Comment définit-on le plan focal image d’une lentille ?", "Le plan perpendiculaire à l’axe optique et passant par le foyer image F′.", 7],
+ ["Comment définit-on le plan focal objet d’une lentille ?", "Le plan perpendiculaire à l’axe optique et passant par le foyer objet F.", 8],
+ ["Où se trouve l’image intermédiaire B<sub>1</sub> d’un point objet B situé à l’infini, donnée par l’objectif d’une lunette ?", "Dans le plan focal image de l’objectif.", 7],
+ ["Quel rôle joue l’image intermédiaire B<sub>1</sub> d’un point objet B situé à l’infini, donnée par l’objectif d’une lunette, pour l’oculaire ?", "Elle sert d’objet pour l’oculaire.", 7],
+ ["Un point objet B est situé à l’infini d’une lentille convergente de foyer image F′ et de centre optique O, au-dessus de l’axe optique. Comment construit-on son image B<sub>1</sub> ?", "Le rayon issu de B qui passe par le centre optique O n’est pas dévié ; les rayons issus de B étant parallèles entre eux, ils convergent en un point du plan focal image : B<sub>1</sub> est l’intersection du rayon non dévié avec le plan focal image, sous l’axe optique.", "7 et 13"],
+ ["Où se trouve l’image terminale d’un objet AB perpendiculaire à l’axe optique et situé à l’infini, à travers une lunette afocale ?", "À l’infini.", 8],
+ ["Un objet AB, perpendiculaire à l’axe optique d’une lunette astronomique, est situé à l’infini (A sur l’axe). Où se trouve l’image A<sub>1</sub>B<sub>1</sub> donnée par l’objectif, et comment est-elle orientée ?", "A<sub>1</sub> est en F<sub>1</sub>′ ; A<sub>1</sub>B<sub>1</sub> est un segment perpendiculaire à l’axe, renversé, situé dans le plan focal image de l’objectif.", "8 et 13"],
+ ["Un objet AB, perpendiculaire à l’axe optique d’une lunette afocale, est situé à l’infini. Dans quel plan de l’oculaire se trouve l’image intermédiaire A<sub>1</sub>B<sub>1</sub> ?", "Dans le plan focal objet de l’oculaire, car F<sub>1</sub>′ = F<sub>2</sub>.", "8 et 13"],
+ ["Les rayons issus du point B<sub>1</sub> de l’image intermédiaire entrent dans l’oculaire d’une lunette afocale. Comment sont-ils à la sortie de l’oculaire ?", "Ils émergent parallèles entre eux, inclinés par rapport à l’axe : l’image terminale A<sub>2</sub>B<sub>2</sub> est à l’infini.", "8 et 13"],
+ ["Quelle est la relation de conjugaison d’une lentille mince de centre optique O et de distance focale image $f$′, en fonction de $OA$, $OA$′ et $f$′, pour un objet A et son image A′ ?", "1/$OA$′ − 1/$OA$ = 1/$f$′.", "8 et 13"],
+ ["Quand l’objet A est à l’infini devant l’objectif de centre optique O<sub>1</sub>, que vaut O<sub>1</sub>A<sub>1</sub>, en fonction de $f$<sub>1</sub>′ ?", "O<sub>1</sub>A<sub>1</sub> = $f$<sub>1</sub>′.", "8 et 13"],
+ ["Dans une lunette afocale, que vaut O<sub>2</sub>A<sub>1</sub>, en fonction de $f$<sub>2</sub>′, O<sub>2</sub> étant le centre optique de l’oculaire et A<sub>1</sub> l’image intermédiaire d’un objet A à l’infini sur l’axe ?", "O<sub>2</sub>A<sub>1</sub> = −$f$<sub>2</sub>′ ; l’image A<sub>2</sub> est donc à l’infini.", "8 et 13"],
+ ["Quelle condition doit vérifier l’angle sous lequel on voit deux points A et B pour qu’ils soient discernables à l’œil ?", "Il doit être supérieur au pouvoir séparateur de l’œil.", 9],
+ ["Quelle est la valeur du pouvoir séparateur de l’œil ?", "2,9 × 10<sup>−4</sup> rad.", 9],
+ ["Deux points sont vus à l’œil nu sous un angle de 1,0 × 10<sup>−4</sup> rad. Sont-ils discernables à l’œil, sachant que le pouvoir séparateur de l’œil vaut 2,9 × 10<sup>−4</sup> rad ?", "Non : l’angle (1,0 × 10<sup>−4</sup> rad) est inférieur au pouvoir séparateur de l’œil (2,9 × 10<sup>−4</sup> rad).", 9],
+ ["Comment définit-on le grossissement $G$ d’une lunette, en fonction de α et α′ ?", "$G$ = α′/α.", 9],
+ ["Dans le grossissement $G$ = α′/α d’une lunette, que représente α ?", "L’angle sous lequel on voit l’objet sans la lunette.", 9],
+ ["Dans le grossissement $G$ = α′/α d’une lunette, que représente α′ ?", "L’angle sous lequel on voit l’image terminale, à la sortie de la lunette.", 9],
+ ["Une lunette astronomique sert-elle à grandir les objets observés ?", "Non : elle donne l’illusion qu’ils sont plus proches, car les objets observés sont à l’échelle astronomique.", 9],
+ ["Calcule-t-on le grandissement ou le grossissement d’une lunette astronomique ?", "Le grossissement : on ne calcule jamais le grandissement d’une lunette.", 9],
+ ["Sur un schéma de lunette, entre quels rayons mesure-t-on l’angle α ?", "Entre deux rayons issus de A et B qui passent par le centre optique O<sub>1</sub> de l’objectif, sans lunette.", "10 et 13"],
+ ["Sur un schéma de lunette, entre quels rayons mesure-t-on l’angle α′ ?", "Entre deux rayons émergents, issus de A<sub>2</sub> et B<sub>2</sub>, à la sortie de l’oculaire L<sub>2</sub>.", "10 et 13"],
+ ["Quelle est l’expression du grossissement $G$ d’une lunette afocale, en fonction de $f$<sub>1</sub>′ et $f$<sub>2</sub>′ ?", "$G$ = $f$<sub>1</sub>′/$f$<sub>2</sub>′.", 10],
+ ["Dans le grossissement $G$ = $f$<sub>1</sub>′/$f$<sub>2</sub>′ d’une lunette afocale, que représentent $f$<sub>1</sub>′ et $f$<sub>2</sub>′ ?", "$f$<sub>1</sub>′ est la distance focale de l’objectif et $f$<sub>2</sub>′ la distance focale de l’oculaire.", 10],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Optique géométrique, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>

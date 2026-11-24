@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physique quantique – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Physique quantique – Terminale spécialité</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Le modèle quantique de l’atome (p. 5-6) ; II – Interaction lumière-matière (p. 7-8) ; III – Le photon et l’effet photoélectrique (p. 9-10) ; IV – Les cellules photovoltaïques (p. 11) ===== */
+ ["Quels sont les deux constituants de l’atome dans la description très simplifiée de son modèle quantique ?", "Un noyau central et des électrons en rotation sur des orbitales, à l’énergie quantifiée.", 5],
+ ["En physique quantique, que représentent les orbitales d’un atome ?", "Des lieux où il est probable de rencontrer un électron (les électrons ne peuvent pas être positionnés précisément sur les orbitales).", 5],
+ ["Au sein d’un atome, les énergies des électrons ont des valeurs discrètes, c’est-à-dire parfaitement définies. Quel adjectif décrit cette énergie ?", "Elle est quantifiée.", 5],
+ ["Dans un atome, à quoi correspond chaque niveau énergétique ?", "À une orbitale donnée (1s, 2s, 2p…).", 5],
+ ["Comment s’appelle le niveau d’énergie le plus « bas » d’un atome ?", "Le niveau fondamental.", 5],
+ ["Comment ont été déterminés les niveaux d’énergie des orbitales de chaque atome de la classification périodique ?", "Ils ont été mesurés expérimentalement.", 5],
+ ["Dans le diagramme énergétique de l’hélium ($Z$ = 2), chaque trait symbolise une orbitale ; les niveaux sont, par ordre croissant, −54,4 eV ($n$ = 1), −13,6 eV ($n$ = 2), etc. Quel est le niveau fondamental ?", "Le niveau le plus bas du diagramme : $n$ = 1, à −54,4 eV.", "6 et 15"],
+ ["Dans son état fondamental, un atome d’hélium ($Z$ = 2) possède deux électrons. Sur quelle orbitale sont-ils placés ?", "Sur le niveau fondamental, d’orbitale 1s.", "6 et 15"],
+ ["Dans le diagramme énergétique de l’hélium, à quoi correspond le niveau 0 eV ?", "À l’énergie minimale d’un électron libre.", "6 et 15"],
+ ["Un atome d’hélium dans son état fondamental reçoit une énergie qui ne correspond ni à l’écart entre deux niveaux, ni à l’énergie qui libère un électron, ni à une énergie supérieure. Que devient l’atome ?", "L’énergie n’est pas absorbée : l’atome reste dans son niveau fondamental.", "6 et 15"],
+ ["Un atome d’hélium dans son état fondamental reçoit une énergie supérieure à celle qui libère un électron (54,4 eV). Que devient l’excédent d’énergie ?", "L’électron est libéré et emporte l’excédent d’énergie sous forme d’énergie cinétique.", "6 et 15"],
+ ["Quels phénomènes l’interaction lumière-matière regroupe-t-elle ?", "Tous les phénomènes qui ont lieu quand on éclaire de la matière, ou faisant intervenir une production de lumière par la matière.", 7],
+ ["Comment appelle-t-on les particules de lumière ?", "Les photons.", 7],
+ ["Un atome absorbe un photon. Son énergie $E$<sub>photon</sub> s’exprime en fonction de l’écart d’énergie ∆$E$ = $E$<sub>j</sub> − $E$<sub>i</sub> entre les deux niveaux de l’atome concernés. Donner $E$<sub>photon</sub> en fonction de ∆$E$.", "$E$<sub>photon</sub> = |∆$E$|.", 7],
+ ["Un atome émet un photon. Son énergie $E$<sub>photon</sub> s’exprime en fonction de l’écart d’énergie ∆$E$ = $E$<sub>j</sub> − $E$<sub>i</sub> entre les deux niveaux de l’atome concernés. Donner $E$<sub>photon</sub> en fonction de ∆$E$.", "$E$<sub>photon</sub> = |∆$E$|.", 8],
+ ["Que permet à un électron l’énergie d’un photon absorbé par un atome ?", "De changer d’orbitale.", 7],
+ ["Dans un diagramme énergétique d’un atome, par quelle flèche représente-t-on l’absorption d’un photon ?", "Par une flèche vers le haut.", 7],
+ ["Dans un diagramme énergétique d’un atome, par quelle flèche représente-t-on l’émission d’un photon ?", "Par une flèche vers le bas.", 8],
+ ["Dans le spectre d’absorption d’un atome, à quoi correspond chaque raie noire ?", "À une énergie de photon absorbée par l’atome.", 7],
+ ["Dans le spectre d’émission d’un atome, à quoi correspond chaque raie colorée ?", "À une énergie de photon émise par l’atome.", 8],
+ ["Dans le diagramme énergétique du mercure, un photon absorbé fait passer un électron du niveau fondamental $E$<sub>1</sub> au niveau supérieur $E$<sub>2</sub>. Comment représente-t-on cette absorption sur le diagramme ?", "Par une flèche verticale dirigée vers le haut, du niveau $E$<sub>1</sub> au niveau $E$<sub>2</sub>.", "7 et 15"],
+ ["Dans le diagramme énergétique du mercure, un photon émis fait passer un électron du niveau $E$<sub>2</sub> au niveau fondamental $E$<sub>1</sub>. Comment représente-t-on cette émission sur le diagramme ?", "Par une flèche verticale dirigée vers le bas, du niveau $E$<sub>2</sub> au niveau $E$<sub>1</sub>.", "8 et 15"],
+ ["Dans le spectre d’absorption du mercure, de quel domaine ou de quelle couleur est la raie à 253,7 nm ?", "Ultraviolet (UV).", 7],
+ ["Dans le spectre d’absorption du mercure, de quelle couleur est la raie à 404,7 nm ?", "Violet.", 7],
+ ["Dans le spectre d’absorption du mercure, de quelle couleur est la raie à 435,8 nm ?", "Bleu.", 7],
+ ["Quels sont les deux modèles équivalents qui permettent de décrire la lumière ?", "Le modèle ondulatoire (onde électromagnétique se déplaçant à la célérité $c$ dans le vide) et le modèle corpusculaire (particule appelée photon).", 9],
+ ["Dans le modèle corpusculaire de la lumière, comment s’appelle la particule de lumière ?", "Le photon.", 9],
+ ["Quelle est la masse d’un photon ?", "Nulle.", 9],
+ ["Un photon de fréquence $f$ et de longueur d’onde λ se déplace dans le vide à la vitesse $c$. Donner $c$ en fonction de λ et de $f$.", "$c$ = λ · $f$.", 9],
+ ["Quelle est la valeur de la vitesse $c$ de la lumière dans le vide, dans le cours ?", "$c$ = 3,00 × 10<sup>8</sup> m·s<sup>−1</sup>.", 9],
+ ["Donner l’énergie $E$ d’un photon en fonction de la constante de Planck $h$ et de sa fréquence $f$.", "$E$ = $h$ · $f$.", 9],
+ ["Donner l’énergie $E$ d’un photon en fonction de la constante de Planck $h$, de la célérité $c$ et de sa longueur d’onde λ.", "$E$ = $h$ · $c$ / λ.", 9],
+ ["Comment s’appelle la constante $h$ de la relation $E$ = $h$ · $f$, et quelle est sa valeur ?", "La constante de Planck : $h$ = 6,63 × 10<sup>−34</sup> J·s.", 9],
+ ["Un photon associé à une radiation rouge (λ ≈ 700 nm) et un photon associé à une radiation violette (λ ≈ 400 nm) : lequel a la plus grande énergie, d’après $E$ = $h$ · $c$ / λ ?", "Le photon violet : l’énergie d’un photon est d’autant plus grande que la longueur d’onde est petite.", "9 et 15"],
+ ["Qui a inventé le concept de photon, en quelle année, et pour expliquer quel phénomène ?", "Albert Einstein, en 1905, pour expliquer l’effet photoélectrique.", 10],
+ ["Comment s’appelle le phénomène par lequel un matériau, généralement métallique, émet des électrons sous l’effet d’un rayonnement électromagnétique de fréquence suffisamment élevée ?", "L’effet photoélectrique.", "10 et 15"],
+ ["Qui a découvert l’effet photoélectrique, et en quelle année ?", "Becquerel, en 1839.", 10],
+ ["Pour l’effet photoélectrique, de quoi dépend la fréquence minimale du rayonnement ?", "Du matériau.", 10],
+ ["Pour des électrons émis par effet photoélectrique, donner leur énergie cinétique maximale $E$<sub>c,max</sub> en fonction de l’énergie $E$<sub>photon</sub> du photon et du travail d’extraction $W$<sub>extraction</sub>.", "$E$<sub>c,max</sub> = $E$<sub>photon</sub> − $W$<sub>extraction</sub>.", 10],
+ ["Que représente le travail d’extraction $W$<sub>extraction</sub> ?", "Le travail minimal à fournir aux électrons pour les extraire du matériau.", 10],
+ ["De quoi dépend l’énergie cinétique des électrons émis par effet photoélectrique : de la fréquence de la lumière ou de son intensité ?", "Uniquement de la fréquence de la lumière utilisée : elle est indépendante de l’intensité lumineuse.", 10],
+ ["Que se passe-t-il pour un rayonnement de fréquence inférieure au seuil en fréquence du matériau ?", "Aucun électron n’est produit.", 10],
+ ["Quand l’effet photoélectrique a lieu, comment le courant produit varie-t-il avec l’intensité lumineuse ?", "Il lui est proportionnel.", 10],
+ ["L’émission photoélectrique est-elle instantanée ou retardée ?", "Instantanée.", 10],
+ ["Combien d’électrons un photon incident peut-il émettre par effet photoélectrique ?", "Exactement un : l’énergie d’un photon ne peut pas se partager entre plusieurs électrons.", 10],
+ ["Pourquoi les électrons émis par effet photoélectrique n’ont-ils pas tous la même énergie cinétique, même si le rayonnement est monochromatique ?", "Les électrons dans le matériau n’ont pas tous la même énergie de liaison initiale ; l’énergie cinétique calculée avec le travail d’extraction est la valeur maximale dans la population d’électrons émis.", 10],
+ ["On éclaire une plaque de césium (travail d’extraction $W$ = 1,9 eV) avec des photons d’énergie 4,14 eV. L’émission d’électrons est-elle possible ?", "Oui : l’énergie du photon est supérieure au travail d’extraction ($E$ > $W$).", "10 et 15"],
+ ["On éclaire une plaque de césium avec une lumière monochromatique qui provoque l’effet photoélectrique. On double l’intensité du faisceau incident. Comment varie l’énergie cinétique de chacun des électrons obtenus ?", "Elle ne varie pas : l’énergie cinétique ne dépend pas de l’intensité.", "10 et 15"],
+ ["On éclaire une plaque de césium avec une lumière monochromatique qui provoque l’effet photoélectrique. On double l’intensité du faisceau incident. Comment varie le flux d’électrons produit ?", "Il double : un photon arrache un électron, donc doubler l’intensité double le nombre de photons, donc le flux d’électrons (et le courant).", "10 et 15"],
+ ["Pour provoquer l’effet photoélectrique avec la longueur d’onde maximale, comment l’énergie du photon se compare-t-elle au travail d’extraction $W$ ?", "À la limite, l’énergie du photon est égale à $W$ ; les photons doivent avoir une longueur d’onde inférieure ou égale à cette valeur.", "10 et 15"],
+ ["De quelles deux couches d’un matériau semi-conducteur (par exemple Si) une cellule photovoltaïque est-elle composée ?", "D’une couche dopée n (riche en électrons libres) et d’une couche dopée p (pauvre en électrons).", 11],
+ ["Dans une cellule photovoltaïque, à quelle condition les photons arrachent-ils des électrons aux atomes de silicium ?", "Si leur énergie est suffisante.", 11],
+ ["Dans une cellule photovoltaïque, vers quelle couche (n ou p) les électrons arrachés sont-ils poussés ?", "Vers la couche n.", 11],
+ ["Dans une cellule photovoltaïque, que font les électrons après avoir été poussés vers la couche n ?", "Ils circulent à travers le circuit externe (lampe, batterie, etc.), puis retournent à la cellule, complétant le circuit électrique.", 11],
+ ["Sur quel phénomène le fonctionnement d’une cellule photovoltaïque repose-t-il ?", "Sur l’effet photoélectrique.", 11],
+ ["Une cellule photovoltaïque convertit le rayonnement solaire $R$. En quelle grandeur ?", "En travail électrique $W$<sub>él</sub>.", 11],
+ ["Donner le rendement η d’une cellule photovoltaïque en fonction du travail électrique $W$<sub>él</sub> produit et du rayonnement solaire $R$ reçu.", "η = $W$<sub>él</sub> / $R$.", 11],
+ ["Une cellule photovoltaïque reçoit le rayonnement solaire $R$ ; on note $W$<sub>él</sub> le travail électrique produit et $Q$<sub>J</sub> les pertes. Que contient la chaîne énergétique : quelle grandeur entre dans la cellule, lesquelles en sortent ?", "$R$ entre dans les cellules photovoltaïques ; $W$<sub>él</sub> (travail électrique) et $Q$<sub>J</sub> (pertes) en sortent.", "11 et 15"],
+ ["Pour une cellule photovoltaïque, donner $R$ en fonction de $W$<sub>él</sub> et de $Q$<sub>J</sub>.", "$R$ = $W$<sub>él</sub> + $Q$<sub>J</sub> (conservation de l’énergie).", "11 et 15"],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Physique quantique, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>

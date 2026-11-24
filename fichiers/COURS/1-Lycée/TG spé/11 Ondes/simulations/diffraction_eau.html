@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diffraction — Surface de l'eau</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f0f0ee; color: #1c1c1b; min-height: 100vh; padding: 1.2rem; }
+  h1 { font-size: 1.15rem; font-weight: 500; margin-bottom: 1rem; }
+  .layout { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; max-width: 1100px; }
+  .panel { background: #fff; border: 0.5px solid #ddd; border-radius: 10px; padding: 0.9rem; overflow: hidden; min-width: 0; }
+  .section-title { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing:.07em; color:#999; margin:12px 0 5px; }
+  .section-title:first-child { margin-top:0; }
+  .ctrl { display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; gap:1px 6px; margin:6px 0; }
+  .ctrl label { grid-column:1/2; grid-row:1; font-size:11.5px; color:#555; }
+  .ctrl input[type=range] { grid-column:1/2; grid-row:2; width:100%; accent-color:#3a5bd9; min-width:0; }
+  .ctrl span { grid-column:2/3; grid-row:1/3; font-size:12.5px; font-weight:500; color:#1c1c1b; text-align:right; align-self:center; white-space:nowrap; }
+  .seg-row { display:flex; gap:6px; margin:6px 0; }
+  .seg-btn { flex:1; font-size:11.5px; padding:5px 3px; text-align:center; border:0.5px solid #ccc; border-radius:7px; background:#fff; cursor:pointer; color:#444; }
+  .seg-btn.active { background:#1c1c1b; color:#fff; border-color:#1c1c1b; }
+  .chk-row { display:flex; flex-direction:column; gap:5px; margin:5px 0; }
+  .chk-row label { display:flex; align-items:center; gap:7px; font-size:12.5px; color:#444; cursor:pointer; }
+  .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:12px; }
+  .chip { background:#f5f5f3; border:0.5px solid #e0e0de; border-radius:8px; padding:5px 9px; font-size:11px; }
+  .chip.full { grid-column:1/-1; }
+  .chip .cl { color:#888; display:block; margin-bottom:1px; }
+  .chip .cv { font-weight:500; font-size:13px; color:#1c1c1b; }
+  .canvas-wrap { background:#071828; border-radius:10px; border:0.5px solid #ddd; overflow:hidden; line-height:0; position:relative; }
+  canvas { display:block; width:100%; height:auto; }
+  #cvOver { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:11px; color:#666; align-items:center; }
+  .legend-item { display:flex; align-items:center; gap:5px; }
+  .legend-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  @media (max-width:700px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<h1>Diffraction à la surface de l'eau — Vue de dessus</h1>
+<div class="layout">
+  <div class="panel">
+
+    <div class="section-title">Type de source</div>
+    <div class="seg-row">
+      <div class="seg-btn active" id="btn-rect">Rectiligne</div>
+      <div class="seg-btn" id="btn-point">Ponctuelle</div>
+    </div>
+
+    <div class="section-title">Onde</div>
+    <div class="ctrl">
+      <label>Longueur d'onde λ</label>
+      <input type="range" id="lam" min="4" max="32" value="12" step="1">
+      <span id="lam-v">12 u.</span>
+    </div>
+    <div class="ctrl">
+      <label>Vitesse</label>
+      <input type="range" id="speed" min="0.2" max="3" value="1" step="0.1">
+      <span id="speed-v">×1.0</span>
+    </div>
+
+    <div class="section-title">Obstacle</div>
+    <div class="seg-row" style="margin-bottom:8px">
+      <div class="seg-btn active" id="btn-fente">Fente</div>
+      <div class="seg-btn" id="btn-bord">Bord droit</div>
+      <div class="seg-btn" id="btn-obs">Obstacle</div>
+    </div>
+    <div id="wrap-ouv">
+      <div class="ctrl">
+        <label>Ouverture <i>a</i></label>
+        <input type="range" id="ouv" min="2" max="80" value="20" step="1">
+        <span id="ouv-v">20 u.</span>
+      </div>
+    </div>
+    <div id="wrap-obs" style="display:none">
+      <div class="ctrl">
+        <label>Taille obstacle</label>
+        <input type="range" id="obs" min="2" max="80" value="20" step="1">
+        <span id="obs-v">20 u.</span>
+      </div>
+    </div>
+
+    <div class="section-title">Affichage</div>
+    <div class="chk-row">
+      <label><input type="checkbox" id="ck-fronts" checked> Fronts d'onde</label>
+      <label><input type="checkbox" id="ck-anim" checked> Animation</label>
+    </div>
+
+    <div class="info-grid">
+      <div class="chip full">
+        <span class="cl">λ / a — diffraction nette si &gt; 0.3</span>
+        <span class="cv" id="ratio">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="canvas-wrap" id="cwrap">
+      <canvas id="cv"></canvas>
+      <canvas id="cvOver"></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#a8d8ff"></div> Crête</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#071828"></div> Creux</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#777"></div> Obstacle</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.4); border:1px solid #aaa"></div> Fronts d'onde</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let phase = 0;
+let srcType  = 'rect';   // 'rect' | 'point'
+let obstType = 'fente';  // 'fente' | 'bord' | 'obs'
+
+/* ────────────────────────────────────────────────
+   STRATÉGIE DE RENDU
+   • Grille de calcul basse résolution (CELL px/cellule)
+   • Intégration Huygens vectorisée : on précalcule
+     les positions sources et on somme cos/sin
+   • Upscale nearest-neighbour pour la vitesse
+   • Canvas overlay (SVG-like) pour obstacle + fronts
+────────────────────────────────────────────────── */
+const CELL = 4; // pixels écran par cellule de calcul
+
+let lastW = 0, lastH = 0;
+let offsc = null; // OffscreenCanvas grille
+
+function getDispSize() {
+  const w = $('cv').parentElement.clientWidth;
+  return { w, h: Math.round(w * 0.60) };
+}
+
+/* paramètres en cellules */
+function getP() {
+  const { w: dW, h: dH } = getDispSize();
+  const GW   = Math.ceil(dW / CELL);
+  const GH   = Math.ceil(dH / CELL);
+  const lam  = +$('lam').value;
+  const ouv  = +$('ouv').value;
+  const obs  = +$('obs').value;
+  const spd  = +$('speed').value;
+  const slitX = Math.round(GW * 0.30);
+  const midY  = GH / 2;
+  return { GW, GH, lam, ouv, obs, spd, slitX, midY, dW, dH };
+}
+
+/* test obstacle (en cellules) */
+function isBlocked(gy, p) {
+  const { midY, ouv, obs } = p;
+  if (obstType === 'fente') return gy < midY - ouv/2 || gy > midY + ouv/2;
+  if (obstType === 'bord')  return gy > midY + ouv/2;
+  return gy >= midY - obs/2 && gy <= midY + obs/2;
+}
+
+/* ── calcul et affichage ── */
+function render() {
+  const p = getP();
+  const { GW, GH, lam, slitX, midY, dW, dH } = p;
+
+  /* resize canvases */
+  const cv  = $('cv');
+  const cvO = $('cvOver');
+  if (cv.width !== dW || cv.height !== dH) {
+    cv.width  = dW;   cv.height  = dH;
+    cvO.width = dW;   cvO.height = dH;
+  }
+
+  if (!offsc || offsc.width !== GW || offsc.height !== GH) {
+    offsc = new OffscreenCanvas(GW, GH);
+  }
+
+  const octx = offsc.getContext('2d');
+  const img  = octx.createImageData(GW, GH);
+  const buf  = img.data;
+  const k    = 2 * Math.PI / lam;
+
+  /* liste des sources Huygens sur le plan (espacement lam/3) */
+  const srcStep = Math.max(1, Math.round(lam / 3));
+  const hSrc = []; // {gy, phi0}
+  for (let gy = 0; gy < GH; gy += srcStep) {
+    if (isBlocked(gy, p)) continue;
+    let phi0 = 0;
+    if (srcType === 'point') {
+      const sx0 = slitX * 0.35, sy0 = midY;
+      phi0 = k * Math.sqrt((slitX - sx0)**2 + (gy - sy0)**2);
+    }
+    hSrc.push({ gy, phi0 });
+  }
+  const nSrc = hSrc.length;
+
+  for (let gy = 0; gy < GH; gy++) {
+    for (let gx = 0; gx < GW; gx++) {
+      const i4 = (gy * GW + gx) * 4;
+
+      /* ── gauche : onde incidente ── */
+      if (gx <= slitX) {
+        if (isBlocked(gy, p)) {
+          buf[i4]=85; buf[i4+1]=85; buf[i4+2]=85; buf[i4+3]=255;
+        } else {
+          let u;
+          if (srcType === 'rect') {
+            u = Math.cos(k * gx - phase);
+          } else {
+            const sx0 = slitX * 0.35, sy0 = midY;
+            const r = Math.sqrt((gx-sx0)**2 + (gy-sy0)**2);
+            u = r < 0.3 ? 1 : Math.cos(k*r - phase) / Math.max(0.4, Math.sqrt(r/lam));
+          }
+          wc(buf, i4, Math.max(-1, Math.min(1, u)));
+        }
+        continue;
+      }
+
+      /* ── droite : somme Huygens ── */
+      let re = 0, im = 0;
+      const dx = gx - slitX;
+      for (let s = 0; s < nSrc; s++) {
+        const dy = gy - hSrc[s].gy;
+        const r  = Math.sqrt(dx*dx + dy*dy);
+        if (r < 0.3) continue;
+        const ph = k * r + hSrc[s].phi0 - phase;
+        const a  = 1.0 / Math.sqrt(r + 0.5);
+        re += a * Math.cos(ph);
+        im += a * Math.sin(ph);
+      }
+      const norm = nSrc > 0 ? nSrc * 0.22 : 1;
+      wc(buf, i4, Math.max(-1, Math.min(1, re / norm)));
+    }
+  }
+
+  octx.putImageData(img, 0, 0);
+
+  /* upscale nearest */
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(offsc, 0, 0, GW, GH, 0, 0, dW, dH);
+
+  /* overlay */
+  const sc = dW / GW;
+  drawOverlay($('cvOver'), p, sc);
+  updateLabels(p);
+}
+
+/* couleur eau */
+function wc(buf, i, u) {
+  let r, g, b;
+  if (u >= 0) {
+    r = Math.round(7   + u * 165);
+    g = Math.round(24  + u * 192);
+    b = Math.round(40  + u * 215);
+  } else {
+    const v = -u;
+    r = Math.round(7);
+    g = Math.round(24  - v * 20);
+    b = Math.round(40  - v * 35);
+  }
+  buf[i]=r; buf[i+1]=g; buf[i+2]=b; buf[i+3]=255;
+}
+
+/* overlay vectoriel */
+function drawOverlay(cvO, p, sc) {
+  const { GW, GH, lam, ouv, obs, slitX, midY, dW, dH } = p;
+  const ctx = cvO.getContext('2d');
+  ctx.clearRect(0, 0, dW, dH);
+
+  const slPx  = slitX * sc;
+  const midPx = midY  * sc;
+  const ouvPx = ouv   * sc;
+  const obsPx = obs   * sc;
+  const lamPx = lam   * sc;
+  const thick = Math.max(7, sc * 1.5);
+
+  /* ── obstacle ── */
+  let regions = [];
+  if (obstType === 'fente') {
+    regions = [[0, midPx - ouvPx/2], [midPx + ouvPx/2, dH]];
+  } else if (obstType === 'bord') {
+    regions = [[midPx + ouvPx/2, dH]];
+  } else {
+    regions = [[midPx - obsPx/2, midPx + obsPx/2]];
+  }
+
+  regions.forEach(([ya, yb]) => {
+    ctx.fillStyle = '#6a6a6a';
+    ctx.fillRect(slPx - thick/2, ya, thick, yb - ya);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(slPx - thick/2, ya, thick, yb - ya); ctx.clip();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+    for (let i = -(yb-ya); i < thick+(yb-ya); i += 8) {
+      ctx.beginPath();
+      ctx.moveTo(slPx - thick/2 + i, ya);
+      ctx.lineTo(slPx - thick/2 + i + (yb-ya), yb);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  /* ── fronts d'onde (arcs depuis chaque source Huygens) ── */
+  if ($('ck-fronts').checked) {
+    const srcStep = Math.max(1, Math.round(lam / 3));
+    const maxR    = Math.sqrt((dW - slPx)**2 + dH**2) + lamPx;
+    const nFronts = Math.ceil(maxR / lamPx) + 1;
+
+    // phase actuelle → offset radial pour animer les fronts
+    const phaseOffset = (phase % (2 * Math.PI)) / (2 * Math.PI) * lamPx;
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth   = 1.0;
+
+    for (let gy = 0; gy < GH; gy += srcStep) {
+      if (isBlocked(gy, p)) continue;
+      const syPx = gy * sc;
+
+      /* phase à l'entrée de la source (pour source ponctuelle) */
+      let phi0px = 0;
+      if (srcType === 'point') {
+        const sx0 = slPx * 0.35, sy0 = midPx;
+        const r0 = Math.sqrt((slPx - sx0)**2 + (syPx - sy0)**2);
+        phi0px = r0 % lamPx; // avance de phase en px
+      }
+
+      for (let n = 1; n <= nFronts; n++) {
+        // rayon du n-ième front, animé
+        const r = n * lamPx - phaseOffset - phi0px;
+        if (r <= 0 || r > maxR) continue;
+        // arc demi-cercle droit uniquement
+        ctx.beginPath();
+        ctx.arc(slPx, syPx, r, -Math.PI/2, Math.PI/2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  /* ── source ── */
+  if (srcType === 'rect') {
+    ctx.strokeStyle = 'rgba(255,210,60,0.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(14, dH*0.07); ctx.lineTo(14, dH*0.93); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,210,60,0.55)'; ctx.lineWidth = 1.5;
+    [0.2,0.35,0.5,0.65,0.8].forEach(fy => {
+      const y = dH * fy;
+      ctx.beginPath(); ctx.moveTo(14, y); ctx.lineTo(36, y);
+      ctx.moveTo(29, y-4); ctx.lineTo(36, y); ctx.lineTo(29, y+4); ctx.stroke();
+    });
+    ctx.fillStyle = 'rgba(255,210,60,0.85)';
+    ctx.font = '10px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Source plane', 14, dH*0.05);
+  } else {
+    const sx = slPx * 0.35, sy = midPx;
+    ctx.fillStyle = '#f0c060'; ctx.strokeStyle = '#a07020'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.font = 'bold 10px system-ui,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('S', sx, sy); ctx.textBaseline = 'alphabetic';
+  }
+}
+
+function updateLabels(p) {
+  $('lam-v').textContent   = p.lam + ' u.';
+  $('ouv-v').textContent   = p.ouv + ' u.';
+  $('obs-v').textContent   = p.obs + ' u.';
+  $('speed-v').textContent = '×' + p.spd.toFixed(1);
+  const a = obstType === 'obs' ? p.obs : p.ouv;
+  $('ratio').textContent   = (p.lam / a).toFixed(3);
+}
+
+/* ── boucle ── */
+function loop() {
+  if ($('ck-anim').checked) {
+    phase += 0.06 * +$('speed').value;
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ── boutons ── */
+['rect','point'].forEach(t => {
+  $('btn-'+t).addEventListener('click', () => {
+    srcType = t;
+    ['rect','point'].forEach(x => $('btn-'+x).classList.toggle('active', x===t));
+  });
+});
+['fente','bord','obs'].forEach(t => {
+  $('btn-'+t).addEventListener('click', () => {
+    obstType = t;
+    ['fente','bord','obs'].forEach(x => $('btn-'+x).classList.toggle('active', x===t));
+    $('wrap-ouv').style.display = t==='obs' ? 'none' : '';
+    $('wrap-obs').style.display = t==='obs' ? ''     : 'none';
+  });
+});
+
+window.addEventListener('resize', () => { $('cv').width = 0; offsc = null; });
+loop();
+</script>
+</body>
+</html>

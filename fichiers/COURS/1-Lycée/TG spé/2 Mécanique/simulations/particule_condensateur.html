@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particule chargée dans un condensateur plan</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #12141a;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1;
+    --P1: #4a9eff; --P2: #f472b6; --P3: #34d399; --accent: #4a9eff; --plus: #f87171; --moins: #60a5fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; min-height: 100vh; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto; }
+  @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .card .lbl { font-size: 11px; color: var(--muted); }
+  .card .val { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  canvas { display: block; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--plot); }
+  #traj { height: 420px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .panel h2 { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .panel h2 label, .panel h2 select { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .panel h2 .droite { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  select { background: var(--plot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+  .qty { display: grid; grid-template-columns: 170px 1fr 100px; align-items: center; gap: 8px; font-size: 13px; }
+  .qty input[type=range] { width: 100%; min-width: 0; }
+  .qty output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .res { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button { background: var(--plot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.primary { border-color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .off { opacity: 0.45; }
+</style>
+</head>
+<body>
+
+<h1>Mouvement d'une particule chargée dans le champ électrique uniforme d'un condensateur plan</h1>
+
+<div class="layout">
+  <div class="col">
+    <canvas id="traj"></canvas>
+    <div class="row">
+      <button class="primary" id="btnLancer">Lancer</button>
+      <button id="btnPause">Pause</button>
+      <button id="btnRaz">Réinitialiser</button>
+      <span class="note" id="tOut">t = 0,0 ns</span>
+    </div>
+    <p class="note">Le poids est négligé devant la force électrique F = q·E. Entre les armatures, le champ est uniforme, de valeur E = U / d, orienté de l'armature positive vers l'armature négative. Origine O au point d'entrée, à mi-distance des armatures ; axe (Ox) parallèle aux armatures, axe (Oy) vers l'armature supérieure. Le tracé est dilaté verticalement si nécessaire (échelles indiquées sur les axes) ; l'animation est ralentie.</p>
+  </div>
+  <div class="col">
+    <div class="panel">
+      <h2>Condensateur<span class="droite"><label for="sgn">Armature supérieure :</label><select id="sgn"><option value="1">positive (+)</option><option value="-1">négative (−)</option></select></span></h2>
+      <label class="qty"><span>Tension U</span><input type="range" id="U" min="0" max="2000" step="10" value="500"><output id="oU"></output></label>
+      <label class="qty"><span>Distance d entre armatures</span><input type="range" id="d" min="1" max="10" step="0.5" value="4"><output id="od"></output></label>
+      <label class="qty"><span>Longueur L des armatures</span><input type="range" id="L" min="2" max="20" step="0.5" value="10"><output id="oL"></output></label>
+      <div class="cards"><div class="card"><div class="lbl">Valeur du champ E = U / d</div><div class="val" id="Eval">—</div></div><div class="card"><div class="lbl">Sens de E</div><div class="val" id="Esens">—</div></div></div>
+    </div>
+    <div id="panneaux" class="col"></div>
+  </div>
+</div>
+
+<script>
+const e = 1.602176634e-19, ME = 9.1093837e-31, MP = 1.67262192e-27;
+const COUL = ["--P1", "--P2", "--P3"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const DEFC = { sgn: 1, U: 500, d: 4, L: 10 };
+const DEF = [
+  { on: true,  type: "e", v0: 20, a: 0 },
+  { on: false, type: "e", v0: 30, a: 0 },
+  { on: true,  type: "p", v0: 1,  a: 0 }
+];
+const C = Object.assign({}, DEFC), P = DEF.map(x => Object.assign({}, x));
+const fr = (x, n) => x.toFixed(n).replace(".", ",").replace("-", "−");
+function sci(x, n) {
+  if (x === 0) return "0";
+  const k = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, k);
+  if (k >= -2 && k <= 3) return fr(x, Math.max(0, n - 1 - k));
+  return fr(m, n - 1) + "×10" + String(k).split("").map(c => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c] || "⁻").join("");
+}
+
+function caract(p) {
+  const q = p.type === "e" ? -e : e, m = p.type === "e" ? ME : MP;
+  const d = C.d / 100, L = C.L / 100, E = C.U / d;
+  const Ey = -C.sgn * E;                      // armature supérieure positive : E vers le bas
+  const ay = q * Ey / m;
+  const r = p.a * Math.PI / 180, v0 = p.v0 * 1e6, vx = v0 * Math.cos(r), vy = v0 * Math.sin(r);
+  const tsortie = L / vx;
+  // instant où |y| atteint d/2 (si avant la sortie)
+  let tc = Infinity;
+  [d / 2, -d / 2].forEach(Y => {
+    const A = 0.5 * ay, B = vy, Cc = -Y;
+    if (Math.abs(A) < 1e-30) { if (B !== 0) { const s = -Cc / B; if (s > 0) tc = Math.min(tc, s); } return; }
+    const D = B * B - 4 * A * Cc; if (D < 0) return;
+    [(-B + Math.sqrt(D)) / (2 * A), (-B - Math.sqrt(D)) / (2 * A)].forEach(s => { if (s > 1e-15) tc = Math.min(tc, s); });
+  });
+  const touche = tc < tsortie, tf = Math.min(tc, tsortie);
+  const yf = vy * tf + 0.5 * ay * tf * tf, vyf = vy + ay * tf;
+  return { q, m, E, ay, vx, vy, tf, touche, xf: vx * tf, yf, vyf, d, L };
+}
+function pos(p, c, t) { t = Math.min(t, c.tf); return [c.vx * t, c.vy * t + 0.5 * c.ay * t * t]; }
+
+// ---- réglages ----
+function lieCondo(id, f) { const el = document.getElementById(id); el.addEventListener("input", () => { C[id] = parseFloat(el.value); maj(); raz(); }); }
+["U", "d", "L"].forEach(id => lieCondo(id));
+document.getElementById("sgn").addEventListener("change", ev => { C.sgn = parseInt(ev.target.value); maj(); raz(); });
+const champs = [
+  ["v0", "Vitesse initiale v₀", 0.1, 50, 0.1, x => fr(x, 1) + "×10⁶ m·s⁻¹"],
+  ["a", "Angle de v₀ avec (Ox)", -45, 45, 1, x => x + " °"]
+];
+const zone = document.getElementById("panneaux");
+P.forEach((p, k) => {
+  const dv = document.createElement("div"); dv.className = "panel"; dv.id = "pan" + k;
+  let h = `<h2><span class="dot" style="background:${COUL[k]}"></span>Particule ${k + 1}<select id="type${k}"><option value="e">électron</option><option value="p">proton</option></select><span class="droite"><label><input type="checkbox" id="on${k}" ${p.on ? "checked" : ""}> lancer</label></span></h2>`;
+  champs.forEach(([c, nom, mn, mx, st]) => { h += `<label class="qty"><span>${nom}</span><input type="range" id="${c}${k}" min="${mn}" max="${mx}" step="${st}" value="${p[c]}"><output id="o${c}${k}"></output></label>`; });
+  h += `<div class="res"><div class="card"><div class="lbl">Accélération a</div><div class="val" id="ac${k}">—</div></div><div class="card"><div class="lbl" id="dul${k}">Durée de traversée</div><div class="val" id="du${k}">—</div></div><div class="card"><div class="lbl" id="del${k}">Déviation à la sortie</div><div class="val" id="de${k}">—</div></div></div>`;
+  dv.innerHTML = h; zone.appendChild(dv);
+  document.getElementById("type" + k).value = p.type;
+  document.getElementById("type" + k).addEventListener("change", ev => { p.type = ev.target.value; maj(); raz(); });
+  champs.forEach(([c]) => { const el = document.getElementById(c + k); el.addEventListener("input", () => { p[c] = parseFloat(el.value); maj(); raz(); }); });
+  document.getElementById("on" + k).addEventListener("change", ev => { p.on = ev.target.checked; maj(); raz(); });
+});
+
+function maj() {
+  document.getElementById("oU").textContent = C.U + " V";
+  document.getElementById("od").textContent = fr(C.d, 1) + " cm";
+  document.getElementById("oL").textContent = fr(C.L, 1) + " cm";
+  document.getElementById("Eval").textContent = sci(C.U / (C.d / 100), 3) + " V·m⁻¹";
+  document.getElementById("Esens").textContent = C.U === 0 ? "—" : (C.sgn > 0 ? "vers le bas (−y)" : "vers le haut (+y)");
+  P.forEach((p, k) => {
+    champs.forEach(([c, , , , , f]) => { document.getElementById("o" + c + k).textContent = f(p[c]); });
+    const c = caract(p);
+    document.getElementById("ac" + k).textContent = sci(Math.abs(c.ay), 3) + " m·s⁻²";
+    document.getElementById("dul" + k).textContent = c.touche ? "Durée avant l'impact" : "Durée de traversée";
+    document.getElementById("du" + k).textContent = fr(c.tf * 1e9, 2) + " ns";
+    document.getElementById("del" + k).textContent = c.touche ? "Heurte l'armature en" : "Déviation à la sortie";
+    document.getElementById("de" + k).textContent = c.touche ? "x = " + fr(c.xf * 100, 2) + " cm" : "y = " + fr(c.yf * 1000, 2) + " mm";
+    document.getElementById("pan" + k).classList.toggle("off", !p.on);
+  });
+}
+
+// ---- dessin ----
+const cv = document.getElementById("traj"), ctx = cv.getContext("2d");
+let s = 0, enCours = false, pause = false, last = null;   // s : fraction du temps maximal
+const DUREE_ANIM = 3;                                       // durée de l'animation (s)
+function tmax() { let m = 0; P.forEach(p => { if (p.on) m = Math.max(m, caract(p).tf); }); return m; }
+function dessine() {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const d = C.d / 100, L = C.L / 100;
+  const m = { l: 64, r: 30, t: 40, b: 44 };
+  const kx = (W - m.l - m.r) / (L * 1.15), ky = (H - m.t - m.b) / (d * 1.1);
+  const X = x => m.l + x * kx, Y = y => (m.t + H - m.b) / 2 - y * ky;
+  ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = "#8b93a1"; ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+  // graduations
+  const pas = v => { const e10 = Math.pow(10, Math.floor(Math.log10(v))); const r = v / e10; return (r <= 2 ? 0.2 : r <= 5 ? 0.5 : 1) * e10; };
+  const px = pas(L * 1.15), py = pas(d * 0.55);
+  for (let x = 0; x <= L * 1.15 + 1e-12; x += px) { ctx.beginPath(); ctx.moveTo(X(x), Y(d * 0.55)); ctx.lineTo(X(x), Y(-d * 0.55)); ctx.stroke(); ctx.textAlign = "center"; ctx.fillText(fr(x * 100, px * 100 < 1 ? 1 : 0), X(x), H - m.b + 28); }
+  for (let y = -Math.floor(d * 0.55 / py) * py; y <= d * 0.55 + 1e-12; y += py) { ctx.beginPath(); ctx.moveTo(X(0), Y(y)); ctx.lineTo(X(L * 1.15), Y(y)); ctx.stroke(); ctx.textAlign = "right"; ctx.fillText(fr(y * 1000, py * 1000 < 1 ? 1 : 0), m.l - 6, Y(y) + 4); }
+  ctx.textAlign = "right"; ctx.fillText("x (cm)", W - 6, H - 4); ctx.textAlign = "left"; ctx.fillText("y (mm)", 6, 14);
+  ctx.strokeStyle = "#8b93a1"; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(L * 1.15), Y(0)); ctx.stroke();
+  // armatures
+  const haut = C.sgn > 0 ? "+" : "−", bas = C.sgn > 0 ? "−" : "+";
+  const colH = C.sgn > 0 ? "--plus" : "--moins", colB = C.sgn > 0 ? "--moins" : "--plus";
+  const cs = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  ctx.fillStyle = cs(colH); ctx.fillRect(X(0), Y(d / 2) - 6, X(L) - X(0), 6);
+  ctx.fillStyle = cs(colB); ctx.fillRect(X(0), Y(-d / 2), X(L) - X(0), 6);
+  ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "left";
+  ctx.fillStyle = cs(colH); ctx.fillText(haut, X(L) + 6, Y(d / 2) + 2);
+  ctx.fillStyle = cs(colB); ctx.fillText(bas, X(L) + 6, Y(-d / 2) + 8);
+  // vecteur champ
+  if (C.U > 0) {
+    ctx.strokeStyle = "#fbbf24"; ctx.fillStyle = "#fbbf24"; ctx.lineWidth = 2;
+    const xa = X(L * 0.5), y1 = Y(C.sgn * d * 0.3), y2 = Y(-C.sgn * d * 0.3);
+    ctx.beginPath(); ctx.moveTo(xa, y1); ctx.lineTo(xa, y2); ctx.stroke();
+    const sg = Math.sign(y2 - y1); ctx.beginPath(); ctx.moveTo(xa, y2); ctx.lineTo(xa - 5, y2 - 9 * sg); ctx.lineTo(xa + 5, y2 - 9 * sg); ctx.fill();
+    ctx.font = "italic 13px system-ui, sans-serif"; ctx.fillText("E", xa + 8, (y1 + y2) / 2 + 4);
+  }
+  ctx.font = "11px system-ui, sans-serif";
+  const T = tmax(), t = s * T;
+  P.forEach((p, i) => {
+    if (!p.on) return;
+    const c = caract(p), col = COUL[i];
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = col + "66"; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let k = 0; k <= 200; k++) { const [x, y] = pos(p, c, c.tf * k / 200); k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+    if (!c.touche) { const [xf, yf] = pos(p, c, c.tf), pente = c.vyf / c.vx; ctx.lineTo(X(L * 1.15), Y(yf + pente * (L * 1.15 - xf))); }
+    ctx.stroke(); ctx.setLineDash([]);
+    const tt = Math.min(t, c.tf);
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k <= 200; k++) { const [x, y] = pos(p, c, tt * k / 200); k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+    ctx.stroke();
+    const [x, y] = pos(p, c, tt);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), Y(y), p.type === "e" ? 4 : 6, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = "#0f1115"; ctx.font = "bold 9px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(p.type === "e" ? "−" : "+", X(x), Y(y) + 3); ctx.font = "11px system-ui, sans-serif";
+  });
+  document.getElementById("tOut").textContent = "t = " + fr(t * 1e9, 1) + " ns";
+}
+function boucle(ts) {
+  if (!enCours) return;
+  if (last !== null && !pause) s += (ts - last) / 1000 / DUREE_ANIM;
+  last = ts;
+  if (s >= 1) { s = 1; enCours = false; }
+  dessine();
+  if (enCours) requestAnimationFrame(boucle);
+}
+function raz() { enCours = false; s = 0; last = null; dessine(); }
+document.getElementById("btnLancer").onclick = () => { s = 0; last = null; pause = false; enCours = true; document.getElementById("btnPause").textContent = "Pause"; requestAnimationFrame(boucle); };
+document.getElementById("btnPause").onclick = () => { if (!enCours) return; pause = !pause; document.getElementById("btnPause").textContent = pause ? "Reprendre" : "Pause"; };
+document.getElementById("btnRaz").onclick = () => {
+  Object.assign(C, DEFC); ["U", "d", "L"].forEach(id => document.getElementById(id).value = C[id]); document.getElementById("sgn").value = "1";
+  P.forEach((p, k) => { Object.assign(p, DEF[k]); champs.forEach(([c]) => document.getElementById(c + k).value = p[c]); document.getElementById("on" + k).checked = p.on; document.getElementById("type" + k).value = p.type; });
+  maj(); raz();
+};
+window.addEventListener("resize", dessine);
+maj(); dessine();
+</script>
+</body>
+</html>

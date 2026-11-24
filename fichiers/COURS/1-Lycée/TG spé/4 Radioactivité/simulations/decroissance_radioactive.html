@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Décroissance radioactive</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #12141a;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1;
+    --pere: #4a9eff; --fils: #f472b6; --theo: #fbbf24; --accent: #4a9eff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; min-height: 100vh; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto; }
+  @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .card .lbl { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .card .val { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  canvas { display: block; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--plot); }
+  #ech { aspect-ratio: 1 / 1; }
+  #courbe { height: 380px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .qty { display: grid; grid-template-columns: 190px 1fr 90px; align-items: center; gap: 8px; font-size: 13px; }
+  .qty input[type=range] { width: 100%; min-width: 0; }
+  .qty output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button { background: var(--plot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.primary { border-color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  label.chk { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+</style>
+</head>
+<body>
+
+<h1>Décroissance radioactive : <span class="dot" style="background:var(--pere)"></span> noyaux radioactifs (pères) → <span class="dot" style="background:var(--fils)"></span> noyaux désintégrés (fils)</h1>
+
+<div class="layout">
+  <div class="col">
+    <div class="cards">
+      <div class="card"><div class="lbl"><span class="dot" style="background:var(--pere)"></span>N(t) restants</div><div class="val" id="nOut">0</div></div>
+      <div class="card"><div class="lbl"><span class="dot" style="background:var(--fils)"></span>désintégrés</div><div class="val" id="dOut">0</div></div>
+      <div class="card"><div class="lbl">t</div><div class="val" id="tOut">0</div></div>
+    </div>
+    <canvas id="ech"></canvas>
+    <div class="panel">
+      <label class="qty"><span>Nombre initial de noyaux N₀</span><input type="range" id="N0" min="100" max="2500" step="100" value="1000"><output id="oN0"></output></label>
+      <label class="qty"><span>Constante radioactive λ</span><input type="range" id="lam" min="0.01" max="1" step="0.01" value="0.10"><output id="olam"></output></label>
+      <label class="qty"><span>Vitesse de l'animation</span><input type="range" id="vit" min="0.5" max="8" step="0.5" value="2"><output id="ovit"></output></label>
+      <div class="row">
+        <button class="primary" id="btnGo">Démarrer</button>
+        <button id="btnPause">Pause</button>
+        <button id="btnRaz">Nouvel échantillon</button>
+        <label class="chk"><input type="checkbox" id="theo"> courbe N₀·e<sup>−λt</sup></label>
+        <label class="chk"><input type="checkbox" id="demi" checked> repères t₁/₂</label>
+      </div>
+      <p class="note">Chaque point représente un noyau. À chaque instant, chaque noyau radioactif a la même probabilité de se désintégrer, indépendamment des autres et de son âge : pendant une petite durée Δt, cette probabilité vaut λ·Δt. Modifier N₀ ou λ prépare un nouvel échantillon.</p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="cards">
+      <div class="card"><div class="lbl">λ</div><div class="val" id="lamVal">—</div></div>
+      <div class="card"><div class="lbl">t₁/₂ = ln 2 / λ</div><div class="val" id="demiVal">—</div></div>
+      <div class="card"><div class="lbl">N(t) / N₀</div><div class="val" id="ratioVal">—</div></div>
+    </div>
+    <canvas id="courbe"></canvas>
+  </div>
+</div>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CP = css("--pere"), CF = css("--fils"), CT = css("--theo");
+const fr = (x, n) => x.toFixed(n).replace(".", ",").replace("-", "−");
+let N0 = 1000, lam = 0.10, vit = 2;
+let etat = new Uint8Array(0), ordre = [], N = 0, t = 0, pts = [], enCours = false, pause = false, last = null;
+
+function nouvel() {
+  N0 = parseInt(document.getElementById("N0").value); lam = parseFloat(document.getElementById("lam").value);
+  etat = new Uint8Array(N0); N = N0; t = 0; pts = [[0, N0]]; enCours = false; last = null;
+  document.getElementById("btnGo").textContent = "Démarrer"; document.getElementById("btnPause").textContent = "Pause"; pause = false;
+  maj(); dessineEch(); dessineCourbe();
+}
+function maj() {
+  document.getElementById("oN0").textContent = document.getElementById("N0").value;
+  document.getElementById("olam").textContent = fr(parseFloat(document.getElementById("lam").value), 2) + " s⁻¹";
+  document.getElementById("ovit").textContent = "×" + fr(vit, 1);
+  document.getElementById("lamVal").textContent = fr(lam, 2) + " s⁻¹";
+  document.getElementById("demiVal").textContent = fr(Math.LN2 / lam, 1) + " s";
+  document.getElementById("nOut").textContent = N;
+  document.getElementById("dOut").textContent = N0 - N;
+  document.getElementById("tOut").textContent = fr(t, 1) + " s";
+  document.getElementById("ratioVal").textContent = fr(N / N0, 3);
+}
+
+// ---- échantillon : grille fixe de points ----
+const ce = document.getElementById("ech"), xe = ce.getContext("2d");
+function dessineEch() {
+  const dpr = window.devicePixelRatio || 1, W = ce.clientWidth, H = ce.clientHeight;
+  ce.width = W * dpr; ce.height = H * dpr; xe.setTransform(dpr, 0, 0, dpr, 0, 0); xe.clearRect(0, 0, W, H);
+  const n = Math.ceil(Math.sqrt(N0)), pas = (Math.min(W, H) - 16) / n, r = Math.max(1.5, pas * 0.36);
+  for (let i = 0; i < N0; i++) {
+    const c = i % n, l = Math.floor(i / n);
+    xe.fillStyle = etat[i] ? CF : CP;
+    xe.beginPath(); xe.arc(8 + (c + 0.5) * pas, 8 + (l + 0.5) * pas, r, 0, 2 * Math.PI); xe.fill();
+  }
+}
+
+// ---- courbe N(t), échelle automatique ----
+const cc = document.getElementById("courbe"), xc = cc.getContext("2d");
+function pasAxe(v) { const e = Math.pow(10, Math.floor(Math.log10(v))); const r = v / e; return (r <= 2 ? 0.2 : r <= 5 ? 0.5 : 1) * e; }
+function dessineCourbe() {
+  const dpr = window.devicePixelRatio || 1, W = cc.clientWidth, H = cc.clientHeight;
+  cc.width = W * dpr; cc.height = H * dpr; xc.setTransform(dpr, 0, 0, dpr, 0, 0); xc.clearRect(0, 0, W, H);
+  const m = { l: 56, r: 16, t: 16, b: 40 };
+  // l'axe des temps s'étend tout seul : au moins une demi-vie, puis 1,25 fois le temps écoulé
+  const th = Math.LN2 / lam, tm = Math.max(th, t * 1.25), ym = N0 * 1.05;
+  const X = x => m.l + x / tm * (W - m.l - m.r), Y = y => H - m.b - y / ym * (H - m.t - m.b);
+  xc.font = "11px system-ui, sans-serif"; xc.fillStyle = "#8b93a1"; xc.strokeStyle = "rgba(255,255,255,0.06)"; xc.lineWidth = 1;
+  const px = pasAxe(tm), py = pasAxe(ym);
+  for (let x = 0; x <= tm + 1e-9; x += px) { xc.beginPath(); xc.moveTo(X(x), Y(0)); xc.lineTo(X(x), Y(ym)); xc.stroke(); xc.textAlign = "center"; xc.fillText(fr(x, px < 1 ? 1 : 0), X(x), H - m.b + 15); }
+  for (let y = 0; y <= ym + 1e-9; y += py) { xc.beginPath(); xc.moveTo(X(0), Y(y)); xc.lineTo(X(tm), Y(y)); xc.stroke(); xc.textAlign = "right"; xc.fillText(String(Math.round(y)), m.l - 6, Y(y) + 4); }
+  xc.strokeStyle = "#8b93a1"; xc.beginPath(); xc.moveTo(X(0), Y(ym)); xc.lineTo(X(0), Y(0)); xc.lineTo(X(tm), Y(0)); xc.stroke();
+  xc.textAlign = "right"; xc.fillText("t (s)", W - m.r, H - 6); xc.textAlign = "left"; xc.fillText("N(t)", 6, m.t + 2);
+  if (document.getElementById("demi").checked) {
+    xc.setLineDash([3, 4]); xc.strokeStyle = "rgba(255,255,255,0.25)";
+    for (let k = 1; k * th <= tm; k++) {
+      const yk = N0 / Math.pow(2, k);
+      xc.beginPath(); xc.moveTo(X(0), Y(yk)); xc.lineTo(X(k * th), Y(yk)); xc.lineTo(X(k * th), Y(0)); xc.stroke();
+      xc.fillStyle = "#8b93a1"; xc.textAlign = "center"; xc.fillText(k === 1 ? "t₁/₂" : k + "t₁/₂", X(k * th), Y(0) - 5);
+      xc.textAlign = "left"; xc.fillText("N₀/" + Math.pow(2, k), X(0) + 4, Y(yk) - 4);
+    }
+    xc.setLineDash([]);
+  }
+  if (document.getElementById("theo").checked) {
+    xc.strokeStyle = CT; xc.lineWidth = 1.5; xc.beginPath();
+    for (let k = 0; k <= 300; k++) { const x = tm * k / 300; const y = N0 * Math.exp(-lam * x); k ? xc.lineTo(X(x), Y(y)) : xc.moveTo(X(x), Y(y)); }
+    xc.stroke();
+  }
+  xc.strokeStyle = CP; xc.lineWidth = 2; xc.beginPath();
+  pts.forEach(([x, y], k) => { k ? xc.lineTo(X(x), Y(y)) : xc.moveTo(X(x), Y(y)); }); xc.stroke();
+  const [xd, yd] = pts[pts.length - 1]; xc.fillStyle = CP; xc.beginPath(); xc.arc(X(xd), Y(yd), 3.5, 0, 2 * Math.PI); xc.fill();
+}
+
+// ---- tirage aléatoire ----
+function pasTemps(dt) {
+  const p = 1 - Math.exp(-lam * dt);        // probabilité de désintégration pendant dt
+  for (let i = 0; i < N0; i++) if (!etat[i] && Math.random() < p) { etat[i] = 1; N--; }
+  t += dt; pts.push([t, N]);
+}
+function boucle(ts) {
+  if (!enCours) return;
+  if (last !== null && !pause) {
+    let reste = Math.min(0.1, (ts - last) / 1000) * vit;
+    while (reste > 1e-9) { const dt = Math.min(reste, 0.02); pasTemps(dt); reste -= dt; }
+    if (N === 0) enCours = false;
+  }
+  last = ts; maj(); dessineEch(); dessineCourbe();
+  if (enCours) requestAnimationFrame(boucle);
+  else document.getElementById("btnGo").textContent = "Démarrer";
+}
+document.getElementById("btnGo").onclick = () => {
+  if (enCours) return; if (N === 0) nouvel();
+  enCours = true; pause = false; last = null; document.getElementById("btnGo").textContent = "En cours…"; requestAnimationFrame(boucle);
+};
+document.getElementById("btnPause").onclick = () => { if (!enCours) return; pause = !pause; document.getElementById("btnPause").textContent = pause ? "Reprendre" : "Pause"; };
+document.getElementById("btnRaz").onclick = nouvel;
+["N0", "lam"].forEach(id => document.getElementById(id).addEventListener("input", () => { maj(); }));
+["N0", "lam"].forEach(id => document.getElementById(id).addEventListener("change", nouvel));
+document.getElementById("vit").addEventListener("input", e => { vit = parseFloat(e.target.value); maj(); });
+["theo", "demi"].forEach(id => document.getElementById(id).addEventListener("change", dessineCourbe));
+window.addEventListener("resize", () => { dessineEch(); dessineCourbe(); });
+nouvel();
+</script>
+</body>
+</html>

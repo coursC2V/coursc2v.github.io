@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fentes de Young — Interférences</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f5f5f4;
+    color: #1c1c1b;
+    min-height: 100vh;
+    padding: 1.5rem;
+  }
+  h1 {
+    font-size: 1.2rem;
+    font-weight: 500;
+    margin-bottom: 1.2rem;
+    color: #1c1c1b;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 20px;
+    align-items: start;
+    max-width: 1100px;
+  }
+  .panel {
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 10px;
+    padding: 1rem;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: #888;
+    margin: 14px 0 6px;
+  }
+  .section-title:first-child { margin-top: 0; }
+  .ctrl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 2px 6px;
+    margin: 7px 0;
+    font-size: 13px;
+    color: #555;
+  }
+  .ctrl label { grid-column: 1 / 2; grid-row: 1; font-size: 12px; }
+  .ctrl input[type=range] { grid-column: 1 / 2; grid-row: 2; width: 100%; accent-color: #4a6cf7; min-width: 0; }
+  .ctrl span { grid-column: 2 / 3; grid-row: 1 / 3; font-size: 13px; font-weight: 500; color: #1c1c1b; text-align: right; align-self: center; white-space: nowrap; }
+  .chk-row { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .chk-row label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #444; cursor: pointer; }
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .chip {
+    background: #f5f5f4;
+    border: 0.5px solid #e0e0de;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .chip .cl { color: #888; display: block; margin-bottom: 2px; }
+  .chip .cv { font-weight: 500; font-size: 14px; color: #1c1c1b; }
+  canvas {
+    display: block;
+    width: 100%;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    background: #fff;
+  }
+  #schema { margin-top: 12px; }
+  .canvas-wrap { background: #fff; border-radius: 10px; border: 0.5px solid #ddd; padding: 10px; }
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<h1>Fentes de Young — Interférences à deux fentes</h1>
+<div class="layout">
+
+  <div class="panel">
+    <div class="section-title">Source</div>
+    <div class="ctrl">
+      <label>Longueur d'onde λ (nm)</label>
+      <input type="range" id="lam" min="380" max="780" value="550" step="1">
+      <span id="lam-v">550 nm</span>
+    </div>
+    <div class="ctrl">
+      <label>Largeur de fente <i>a</i> (µm)</label>
+      <input type="range" id="aa" min="5" max="200" value="80" step="1">
+      <span id="aa-v">80 µm</span>
+    </div>
+
+    <div class="section-title">Géométrie</div>
+    <div class="ctrl">
+      <label>Distance écran <i>D</i> (m)</label>
+      <input type="range" id="Dd" min="0.2" max="5.0" value="2.0" step="0.05">
+      <span id="Dd-v">2.00 m</span>
+    </div>
+    <div class="ctrl">
+      <label>Écart fentes <i>d</i> (mm)</label>
+      <input type="range" id="dd" min="0.1" max="3.0" value="0.5" step="0.05">
+      <span id="dd-v">0.50 mm</span>
+    </div>
+    <div class="ctrl">
+      <label>Plage affichée ±x (mm)</label>
+      <input type="range" id="xmax" min="2" max="30" value="12" step="0.5">
+      <span id="xmax-v">12.0 mm</span>
+    </div>
+
+    <div class="section-title">Affichage</div>
+    <div class="chk-row">
+      <label><input type="checkbox" id="ck-env" checked> Enveloppe de diffraction</label>
+      <label><input type="checkbox" id="ck-ord"> Numéros d'ordre</label>
+      <label><input type="checkbox" id="ck-color" checked> Franges colorées</label>
+    </div>
+
+    <div class="info-grid">
+      <div class="chip"><span class="cl">Interfrange <i>i</i></span><span class="cv" id="iv">—</span></div>
+      <div class="chip"><span class="cl">1er min. diffraction</span><span class="cv" id="diff1">—</span></div>
+      <div class="chip"><span class="cl">Ordres visibles</span><span class="cv" id="nmax">—</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="canvas-wrap">
+      <canvas id="cv" height="360"></canvas>
+      <canvas id="schema" height="240"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function wavelengthToRGB(wl) {
+  let r, g, b;
+  if (wl >= 380 && wl < 440) { r = (440 - wl) / 60; g = 0; b = 1; }
+  else if (wl < 490) { r = 0; g = (wl - 440) / 50; b = 1; }
+  else if (wl < 510) { r = 0; g = 1; b = (510 - wl) / 20; }
+  else if (wl < 580) { r = (wl - 510) / 70; g = 1; b = 0; }
+  else if (wl < 645) { r = 1; g = (645 - wl) / 65; b = 0; }
+  else { r = 1; g = 0; b = 0; }
+  let fac = 1;
+  if (wl < 420) fac = 0.3 + 0.7 * (wl - 380) / 40;
+  else if (wl > 700) fac = 0.3 + 0.7 * (780 - wl) / 80;
+  return [Math.round(r * fac * 255), Math.round(g * fac * 255), Math.round(b * fac * 255)];
+}
+
+function sinc(x) { return x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x); }
+
+function draw() {
+  const lam  = +$('lam').value * 1e-9;
+  const a    = +$('aa').value * 1e-6;
+  const Dd   = +$('Dd').value;
+  const d    = +$('dd').value * 1e-3;
+  const xmax = +$('xmax').value * 1e-3;
+  const showEnv   = $('ck-env').checked;
+  const showOrd   = $('ck-ord').checked;
+  const showColor = $('ck-color').checked;
+
+  const i = lam * Dd / d;
+  $('lam-v').textContent  = $('lam').value + ' nm';
+  $('aa-v').textContent   = $('aa').value + ' µm';
+  $('Dd-v').textContent   = (+$('Dd').value).toFixed(2) + ' m';
+  $('dd-v').textContent   = (+$('dd').value).toFixed(2) + ' mm';
+  $('xmax-v').textContent = (+$('xmax').value).toFixed(1) + ' mm';
+  $('iv').textContent     = (i * 1e3).toFixed(2) + ' mm';
+  $('diff1').textContent  = a > 0 ? '± ' + (lam * Dd / a * 1e3).toFixed(2) + ' mm' : '—';
+  const nmax = a > 0 ? Math.floor(d / a) : '∞';
+  $('nmax').textContent   = nmax;
+
+  const cv = $('cv');
+  const dpr = window.devicePixelRatio || 1;
+  cv.width  = cv.offsetWidth * dpr;
+  const W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const [R, G, B] = wavelengthToRGB(+$('lam').value);
+
+  const padL = 52, padR = 12, padT = 32, padB = 52;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  /* grille */
+  ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 0.5;
+  for (let k = 0; k <= 4; k++) {
+    const y = padT + plotH * k / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(padL, padT + plotH); ctx.lineTo(W - padR, padT + plotH); ctx.stroke();
+
+  /* axes labels */
+  ctx.fillStyle = '#666'; ctx.textAlign = 'right';
+  ctx.font = `${11 * dpr}px system-ui,sans-serif`;
+  ['1.0', '0.75', '0.5', '0.25', '0.0'].forEach((t, k) => {
+    ctx.fillText(t, padL - 4, padT + plotH * k / 4 + 4);
+  });
+  ctx.textAlign = 'center';
+  const tStep = i * 1e3;
+  for (let k = -10; k <= 10; k++) {
+    const xmm = k * tStep;
+    if (Math.abs(xmm) > xmax * 1e3 + 0.01) continue;
+    const px = padL + (xmm / 1e3 + xmax) / (2 * xmax) * plotW;
+    ctx.fillText(xmm.toFixed(1), px, padT + plotH + 16);
+  }
+  ctx.font = `${11 * dpr}px system-ui,sans-serif`;
+  ctx.fillText('x (mm)', W / 2, padT + plotH + 30);
+  ctx.save(); ctx.translate(13, padT + plotH / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Intensité relative I/I₀', 0, 0); ctx.restore();
+
+  /* calcul intensité */
+  const N = plotW;
+  const intArr = new Float64Array(N);
+  let Imax = 0;
+  for (let px = 0; px < N; px++) {
+    const x = (px / N - 0.5) * 2 * xmax;
+    const delta = Math.PI * d * x / (lam * Dd);
+    const beta  = Math.PI * a * x / (lam * Dd);
+    const I = Math.cos(delta) ** 2 * sinc(beta / Math.PI) ** 2;
+    intArr[px] = I;
+    if (I > Imax) Imax = I;
+  }
+
+  /* enveloppe */
+  if (showEnv) {
+    ctx.beginPath();
+    ctx.strokeStyle = `rgba(${R},${G},${B},0.4)`;
+    ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+    for (let px = 0; px < N; px++) {
+      const x = (px / N - 0.5) * 2 * xmax;
+      const beta = Math.PI * a * x / (lam * Dd);
+      const env = sinc(beta / Math.PI) ** 2;
+      const sy = padT + plotH * (1 - env / Math.max(Imax, 1e-12));
+      const sx = padL + px;
+      if (px === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  /* courbe */
+  ctx.beginPath();
+  const lineCol = showColor ? `rgb(${R},${G},${B})` : '#333';
+  ctx.strokeStyle = lineCol; ctx.lineWidth = 1.6;
+  for (let px = 0; px < N; px++) {
+    const sy = padT + plotH * (1 - intArr[px] / Math.max(Imax, 1e-12));
+    const sx = padL + px;
+    if (px === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+  }
+  ctx.stroke();
+
+  /* numéros d'ordre */
+  if (showOrd) {
+    ctx.fillStyle = '#444'; ctx.font = `${9.5 * dpr}px system-ui,sans-serif`;
+    ctx.textAlign = 'center';
+    for (let k = -12; k <= 12; k++) {
+      const xmm = k * (i * 1e3);
+      if (Math.abs(xmm) > xmax * 1e3) continue;
+      const px = padL + (xmm / 1e3 + xmax) / (2 * xmax) * plotW;
+      ctx.fillText('p=' + k, px, padT - 10);
+    }
+  }
+
+  /* bande colorée */
+  const bandH = 14;
+  const bandY = padT + plotH + 32;
+  if (bandY + bandH < H) {
+    const grad = ctx.createLinearGradient(padL, 0, padL + plotW, 0);
+    for (let s = 0; s <= 100; s++) {
+      const x = (s / 100 - 0.5) * 2 * xmax;
+      const delta = Math.PI * d * x / (lam * Dd);
+      const beta  = Math.PI * a * x / (lam * Dd);
+      const I = Math.cos(delta) ** 2 * sinc(beta / Math.PI) ** 2 / Math.max(Imax, 1e-12);
+      const alpha = showColor ? Math.min(1, I) : I * 0.85;
+      const col = showColor ? `rgba(${R},${G},${B},${alpha.toFixed(3)})` : `rgba(0,0,0,${alpha.toFixed(3)})`;
+      grad.addColorStop(s / 100, col);
+    }
+    ctx.fillStyle = '#111';
+    ctx.fillRect(padL, bandY, plotW, bandH);
+    ctx.fillStyle = grad;
+    ctx.fillRect(padL, bandY, plotW, bandH);
+  }
+
+  drawSchema();
+}
+
+function drawSchema() {
+  const sc = $('schema');
+  const dpr = window.devicePixelRatio || 1;
+  sc.width = sc.offsetWidth * dpr;
+  const W = sc.width, H = sc.height;
+  const ctx = sc.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const d  = +$('dd').value;
+  const Dd = +$('Dd').value;
+  const lam = +$('lam').value;
+  const [R, G, B] = wavelengthToRGB(lam);
+
+  const tc = '#444';
+  const midY = H / 2;
+  const srcX = 36, fX = W * 0.36, scX = W - 36;
+  const gap = 32;
+  const y1 = midY - gap, y2 = midY + gap;
+  const wallH = H * 0.40;
+
+  /* source */
+  ctx.fillStyle = `rgb(${R},${G},${B})`;
+  ctx.beginPath(); ctx.arc(srcX, midY, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = tc; ctx.font = `bold ${12 * dpr}px system-ui,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('S', srcX, midY - 14);
+
+  /* rayons incidents */
+  ctx.strokeStyle = `rgba(${R},${G},${B},0.5)`; ctx.lineWidth = 1;
+  [[srcX, midY, fX, y1], [srcX, midY, fX, y2]].forEach(([x1, yy1, x2, yy2]) => {
+    ctx.beginPath(); ctx.moveTo(x1, yy1); ctx.lineTo(x2, yy2); ctx.stroke();
+  });
+
+  /* plan des fentes */
+  ctx.strokeStyle = tc; ctx.lineWidth = 3;
+  [[midY - wallH, y1 - 7], [y1 + 7, y2 - 7], [y2 + 7, midY + wallH]].forEach(([ya, yb]) => {
+    ctx.beginPath(); ctx.moveTo(fX, ya); ctx.lineTo(fX, yb); ctx.stroke();
+  });
+
+  /* rayons diffractés */
+  ctx.strokeStyle = `rgba(${R},${G},${B},0.32)`; ctx.lineWidth = 0.8;
+  const nRays = 9;
+  [y1, y2].forEach(fy => {
+    for (let k = 0; k < nRays; k++) {
+      const ty = midY - wallH + k * (2 * wallH / (nRays - 1));
+      ctx.beginPath(); ctx.moveTo(fX, fy); ctx.lineTo(scX, ty); ctx.stroke();
+    }
+  });
+
+  /* écran */
+  ctx.strokeStyle = tc; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(scX, midY - wallH); ctx.lineTo(scX, midY + wallH); ctx.stroke();
+
+  /* labels */
+  ctx.fillStyle = '#555'; ctx.font = `${11 * dpr}px system-ui,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('Plan des fentes', fX, midY - wallH - 10);
+  ctx.fillText('Écran', scX, midY - wallH - 10);
+  ctx.fillText(`d = ${d.toFixed(2)} mm`, fX + 40, midY + wallH + 18);
+  ctx.fillText(`D = ${Dd.toFixed(2)} m`, (fX + scX) / 2, midY + wallH + 18);
+
+  /* cotation d */
+  ctx.strokeStyle = '#999'; ctx.lineWidth = 0.8; ctx.setLineDash([3, 2]);
+  ctx.beginPath(); ctx.moveTo(fX - 16, y1); ctx.lineTo(fX - 5, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(fX - 16, y2); ctx.lineTo(fX - 5, y2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#999'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(fX - 11, y1); ctx.lineTo(fX - 11, y2);
+  ctx.moveTo(fX - 14, y1 + 5); ctx.lineTo(fX - 11, y1); ctx.lineTo(fX - 8, y1 + 5);
+  ctx.moveTo(fX - 14, y2 - 5); ctx.lineTo(fX - 11, y2); ctx.lineTo(fX - 8, y2 - 5);
+  ctx.stroke();
+  ctx.fillStyle = '#666'; ctx.font = `${11 * dpr}px system-ui,sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.fillText('d', fX - 18, midY + 4);
+}
+
+['lam','aa','Dd','dd','xmax','ck-env','ck-ord','ck-color'].forEach(id =>
+  $(id).addEventListener('input', draw)
+);
+window.addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>

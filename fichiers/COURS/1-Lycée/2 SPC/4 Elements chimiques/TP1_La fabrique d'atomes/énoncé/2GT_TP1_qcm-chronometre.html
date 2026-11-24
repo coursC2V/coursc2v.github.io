@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La fabrique d'atomes — QCM chronométré</title>
+<style>
+  :root { --fond:#f4f5f7; --carte:#fff; --texte:#1d2330; --doux:#5b6475; --bleu:#2f5d8a; --vert:#1f8a4c; --rouge:#c0392b; --bord:#d5d9e0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Helvetica, Arial, sans-serif; background:var(--fond); color:var(--texte); }
+  main { max-width:1000px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:1.5rem; margin:0 0 16px; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:24px; }
+  .regles { line-height:1.6; padding-left:1.2em; }
+  button { font:inherit; cursor:pointer; }
+  .principal { background:var(--bleu); color:#fff; border:0; border-radius:8px; padding:12px 22px; font-size:1.05rem; }
+  .principal:hover { filter:brightness(1.1); }
+  .entete { display:flex; justify-content:space-between; align-items:baseline; color:var(--doux); margin-bottom:8px; }
+  .chrono { font-weight:bold; font-variant-numeric:tabular-nums; color:var(--texte); }
+  .chrono.urgent { color:var(--rouge); }
+  .barre { height:8px; background:#e3e6eb; border-radius:4px; overflow:hidden; margin-bottom:20px; }
+  .barre > div { height:100%; background:var(--bleu); width:100%; }
+  .enonce { font-size:1.2rem; line-height:1.6; margin:0 0 20px; }
+  .choix { display:grid; gap:10px; }
+  .choix button { text-align:left; background:#fff; border:2px solid var(--bord); border-radius:8px; padding:12px 14px; font-size:1.05rem; line-height:1.5; color:var(--texte); }
+  .choix button:hover:not(:disabled) { border-color:var(--bleu); }
+  .choix button:disabled { cursor:default; }
+  .choix button.juste { border-color:var(--vert); background:#e8f6ee; }
+  .choix button.faux { border-color:var(--rouge); background:#fbeaea; }
+  .verdict { margin:14px 0 10px; font-weight:bold; min-height:1.5em; }
+  .verdict.juste { color:var(--vert); } .verdict.faux { color:var(--rouge); }
+  .note { font-size:3rem; font-weight:bold; margin:8px 0 20px; }
+  .cache { display:none; }
+  .classif { margin-top:22px; overflow-x:auto; padding:0 1px 1px 0; }
+  .classif .grille { display:grid; grid-template-columns:repeat(8, 56px); grid-auto-rows:56px; gap:0; width:max-content; }
+  .classif .el { border:1px solid #000; margin:0 -1px -1px 0; border-radius:0; background:#fff; color:#000; position:relative; text-align:center; overflow:hidden; }
+  .classif .el .z { position:absolute; top:1px; left:3px; font-size:9px; color:#000; }
+  .classif .el .s { display:block; margin-top:13px; font-size:18px; font-weight:bold; line-height:1; }
+  .classif .el .n { display:block; margin-top:5px; font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 1px; }
+  .nuc { display:inline-flex; align-items:center; white-space:nowrap; }
+  .nuc .az { display:inline-flex; flex-direction:column; align-items:flex-end; font-size:.68em; line-height:1.05; margin-right:.08em; }
+  .nuc sup { font-size:.68em; align-self:flex-start; margin-left:.05em; }
+  sup, sub { line-height:0; }
+  @media (max-width:520px) {
+    .classif .grille { grid-template-columns:repeat(8, 34px); grid-auto-rows:40px; }
+    .classif .el .s { margin-top:12px; font-size:15px; }
+    .classif .el .n { display:none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>La fabrique d'atomes — QCM chronométré</h1>
+
+  <section id="accueil" class="carte">
+    <ul class="regles">
+      <li>20 questions tirées au sort parmi 128.</li>
+      <li>30 secondes par question.</li>
+      <li>1 point par bonne réponse, aucun point retiré : note sur 20.</li>
+    </ul>
+    <p><button class="principal" id="commencer">Commencer</button></p>
+  </section>
+
+  <section id="jeu" class="carte cache">
+    <div class="entete"><span id="numero"></span><span class="chrono" id="chrono"></span></div>
+    <div class="barre"><div id="jauge"></div></div>
+    <p class="enonce" id="enonce"></p>
+    <div class="choix" id="choix"></div>
+    <p class="verdict" id="verdict"></p>
+    <button class="principal cache" id="suivante"></button>
+    <div class="classif cache" id="classif"></div>
+  </section>
+
+  <section id="fin" class="carte cache">
+    <p>Note obtenue&nbsp;:</p>
+    <p class="note" id="note"></p>
+    <button class="principal" id="rejouer">Rejouer</button>
+  </section>
+</main>
+
+<script>
+const BANQUE = [
+{
+"q": "Quelles particules le noyau d'un atome contient-il ?",
+"ok": "Des protons et des neutrons",
+"ko": [
+"Des protons et des électrons",
+"Des neutrons et des électrons",
+"Des protons, des neutrons et des électrons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Quelle est la charge électrique d'un neutron ?",
+"ok": "Nulle",
+"ko": [
+"Positive",
+"Négative",
+"Elle dépend de l'élément"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Quelle est la charge électrique d'un proton ?",
+"ok": "Positive",
+"ko": [
+"Négative",
+"Nulle",
+"Elle dépend de l'élément"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Quelle particule de l'atome est chargée négativement ?",
+"ok": "L'électron",
+"ko": [
+"Le proton",
+"Le neutron",
+"Le noyau"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Où se trouvent les électrons d'un atome ?",
+"ok": "Autour du noyau, dans des couches électroniques",
+"ko": [
+"Dans le noyau, avec les protons",
+"Dans le noyau, avec les neutrons",
+"Entre les protons et les neutrons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Le noyau d'un atome est :",
+"ok": "Chargé positivement",
+"ko": [
+"Électriquement neutre",
+"Chargé négativement",
+"Neutre ou chargé selon l'élément"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Pourquoi un atome est-il électriquement neutre ?",
+"ok": "Il possède autant de protons que d'électrons",
+"ko": [
+"Il possède autant de protons que de neutrons",
+"Il possède autant de neutrons que d'électrons",
+"Ses particules ne sont pas chargées"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien de types de particules différents l'atome <span class=\"nuc\"><span class=\"az\"><span>1</span><span>1</span></span>H</span> contient-il ?",
+"ok": "Deux : un proton et un électron",
+"ko": [
+"Trois : un proton, un neutron et un électron",
+"Un seul : un proton",
+"Quatre"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Dans l'écriture <span class=\"nuc\"><span class=\"az\"><span><i>A</i></span><span><i>Z</i></span></span><i>X</i></span>, que désigne le numéro atomique <i>Z</i> ?",
+"ok": "Le nombre de protons du noyau",
+"ko": [
+"Le nombre de neutrons du noyau",
+"Le nombre de protons et de neutrons du noyau",
+"Le nombre d'électrons d'un ion"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Dans l'écriture <span class=\"nuc\"><span class=\"az\"><span><i>A</i></span><span><i>Z</i></span></span><i>X</i></span>, que désigne le nombre de masse <i>A</i> ?",
+"ok": "Le nombre de protons et de neutrons du noyau",
+"ko": [
+"Le nombre de neutrons du noyau",
+"La masse de l'atome en grammes",
+"Le nombre de protons et d'électrons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Dans l'écriture <span class=\"nuc\"><span class=\"az\"><span><i>A</i></span><span><i>Z</i></span></span><i>X</i></span>, que désigne <i>X</i> ?",
+"ok": "Le symbole de l'élément chimique",
+"ko": [
+"Le nombre de neutrons",
+"La charge électrique de l'atome",
+"Le nombre d'électrons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Comment calcule-t-on le nombre <i>N</i> de neutrons d'un noyau <span class=\"nuc\"><span class=\"az\"><span><i>A</i></span><span><i>Z</i></span></span><i>X</i></span> ?",
+"ok": "<i>N</i> = <i>A</i> − <i>Z</i>",
+"ko": [
+"<i>N</i> = <i>A</i> + <i>Z</i>",
+"<i>N</i> = <i>Z</i> − <i>A</i>",
+"<i>N</i> = <i>A</i>"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Un atome possède 6 électrons. Combien de protons son noyau contient-il ?",
+"ok": "6",
+"ko": [
+"12",
+"3",
+"On ne peut pas le savoir"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Le noyau d'un atome contient 7 protons. Combien d'électrons cet atome possède-t-il ?",
+"ok": "7",
+"ko": [
+"14",
+"0",
+"8"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Le noyau <span class=\"nuc\"><span class=\"az\"><span>4</span><span>2</span></span>He</span> contient :",
+"ok": "2 protons et 2 neutrons",
+"ko": [
+"4 protons et 2 neutrons",
+"2 protons et 4 neutrons",
+"4 protons et 4 neutrons"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de particules au total (protons, neutrons et électrons) l'atome d'hélium de noyau <span class=\"nuc\"><span class=\"az\"><span>4</span><span>2</span></span>He</span> contient-il ?",
+"ok": "6",
+"ko": [
+"4",
+"2",
+"8"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien d'électrons le noyau <span class=\"nuc\"><span class=\"az\"><span>12</span><span>6</span></span>C</span> contient-il ?",
+"ok": "Aucune des propositions",
+"ko": [
+"6",
+"12",
+"18"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le numéro atomique du noyau <span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span> ?",
+"ok": "Aucune des propositions",
+"ko": [
+"14",
+"8",
+"20"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>7</span><span>3</span></span>Li</span> contient-il ?",
+"ok": "3",
+"ko": [
+"4",
+"7",
+"10"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>9</span><span>4</span></span>Be</span> contient-il ?",
+"ok": "5",
+"ko": [
+"4",
+"9",
+"13"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>11</span><span>5</span></span>B</span> ?",
+"ok": "5",
+"ko": [
+"11",
+"6",
+"16"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>12</span><span>6</span></span>C</span> contient-il ?",
+"ok": "6",
+"ko": [
+"12",
+"18",
+"7"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>15</span><span>7</span></span>N</span> contient-il ?",
+"ok": "8",
+"ko": [
+"7",
+"15",
+"22"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>16</span><span>8</span></span>O</span> ?",
+"ok": "8",
+"ko": [
+"16",
+"24",
+"7"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>19</span><span>9</span></span>F</span> contient-il ?",
+"ok": "9",
+"ko": [
+"10",
+"19",
+"28"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>20</span><span>10</span></span>Ne</span> contient-il ?",
+"ok": "10",
+"ko": [
+"20",
+"30",
+"11"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>23</span><span>11</span></span>Na</span> ?",
+"ok": "11",
+"ko": [
+"23",
+"12",
+"34"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>24</span><span>12</span></span>Mg</span> contient-il ?",
+"ok": "12",
+"ko": [
+"24",
+"36",
+"13"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>27</span><span>13</span></span>Al</span> contient-il ?",
+"ok": "14",
+"ko": [
+"13",
+"27",
+"40"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>28</span><span>14</span></span>Si</span> ?",
+"ok": "14",
+"ko": [
+"28",
+"42",
+"13"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>31</span><span>15</span></span>P</span> contient-il ?",
+"ok": "15",
+"ko": [
+"16",
+"31",
+"46"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>32</span><span>16</span></span>S</span> contient-il ?",
+"ok": "16",
+"ko": [
+"32",
+"48",
+"17"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>37</span><span>17</span></span>Cl</span> ?",
+"ok": "17",
+"ko": [
+"37",
+"20",
+"54"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>40</span><span>18</span></span>Ar</span> contient-il ?",
+"ok": "18",
+"ko": [
+"22",
+"40",
+"58"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>39</span><span>19</span></span>K</span> contient-il ?",
+"ok": "20",
+"ko": [
+"19",
+"39",
+"58"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>56</span><span>26</span></span>Fe</span> ?",
+"ok": "26",
+"ko": [
+"56",
+"30",
+"82"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons le noyau <span class=\"nuc\"><span class=\"az\"><span>63</span><span>29</span></span>Cu</span> contient-il ?",
+"ok": "29",
+"ko": [
+"34",
+"63",
+"92"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>197</span><span>79</span></span>Au</span> contient-il ?",
+"ok": "118",
+"ko": [
+"79",
+"197",
+"276"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons possède l'atome dont le noyau est <span class=\"nuc\"><span class=\"az\"><span>235</span><span>92</span></span>U</span> ?",
+"ok": "92",
+"ko": [
+"235",
+"143",
+"327"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Quel est le symbole du noyau qui contient 8 protons et 9 neutrons ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>17</span><span>8</span></span>O</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>9</span><span>8</span></span>O</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>8</span><span>17</span></span>O</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>17</span><span>9</span></span>F</span>"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le symbole du noyau qui contient 6 protons et 8 neutrons ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>8</span><span>6</span></span>C</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>6</span><span>14</span></span>C</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>14</span><span>8</span></span>O</span>"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Quel est le symbole du noyau qui contient 11 protons et 12 neutrons ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>23</span><span>11</span></span>Na</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>12</span><span>11</span></span>Na</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>11</span><span>23</span></span>Na</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>23</span><span>12</span></span>Mg</span>"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Quel est le symbole du noyau qui contient 17 protons et 20 neutrons ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>37</span><span>17</span></span>Cl</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>20</span><span>17</span></span>Cl</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>17</span><span>37</span></span>Cl</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>37</span><span>20</span></span>Ca</span>"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Un élément chimique est caractérisé par :",
+"ok": "Son numéro atomique <i>Z</i>",
+"ko": [
+"Son nombre de masse <i>A</i>",
+"Son nombre de neutrons",
+"Sa masse"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Dans la classification périodique, les éléments sont rangés par :",
+"ok": "Numéro atomique croissant",
+"ko": [
+"Nombre de neutrons croissant",
+"Nombre de masse croissant",
+"Ordre alphabétique"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Deux entités (atomes ou ions) appartiennent au même élément chimique si elles ont le même nombre :",
+"ok": "De protons",
+"ko": [
+"D'électrons",
+"De neutrons",
+"De protons et de neutrons"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le symbole de l'élément chlore ?",
+"ok": "Cl",
+"ko": [
+"C",
+"Ch",
+"Cr"
+],
+"c": "SAP",
+"p": false,
+"t": true
+},
+{
+"q": "Quel élément le symbole Na désigne-t-il ?",
+"ok": "Le sodium",
+"ko": [
+"L'azote",
+"Le néon",
+"Le nickel"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quel élément le symbole N désigne-t-il ?",
+"ok": "L'azote",
+"ko": [
+"Le sodium",
+"Le néon",
+"Le nickel"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quel élément le symbole K désigne-t-il ?",
+"ok": "Le potassium",
+"ko": [
+"Le krypton",
+"Le calcium",
+"Le carbone"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quel est le symbole de l'élément phosphore ?",
+"ok": "P",
+"ko": [
+"Ph",
+"Po",
+"Pt"
+],
+"c": "SAP",
+"p": false,
+"t": true
+},
+{
+"q": "Quel est le symbole de l'élément fluor ?",
+"ok": "F",
+"ko": [
+"Fl",
+"Fe",
+"Fu"
+],
+"c": "SAP",
+"p": false,
+"t": true
+},
+{
+"q": "Quel est le symbole de l'élément silicium ?",
+"ok": "Si",
+"ko": [
+"SI",
+"S",
+"Sc"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quel élément a pour numéro atomique <i>Z</i> = 6 ?",
+"ok": "Le carbone",
+"ko": [
+"L'oxygène",
+"L'azote",
+"Le bore"
+],
+"c": "SAP",
+"p": false,
+"t": true
+},
+{
+"q": "Quel élément a pour numéro atomique <i>Z</i> = 1 ?",
+"ok": "L'hydrogène",
+"ko": [
+"L'hélium",
+"Le lithium",
+"L'oxygène"
+],
+"c": "SAP",
+"p": false,
+"t": true
+},
+{
+"q": "Quel est le numéro atomique de l'oxygène ?",
+"ok": "8",
+"ko": [
+"16",
+"6",
+"7"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quel est le numéro atomique du sodium ?",
+"ok": "11",
+"ko": [
+"23",
+"12",
+"10"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "À quel élément le noyau <span class=\"nuc\"><span class=\"az\"><span>40</span><span>20</span></span>?</span> appartient-il ?",
+"ok": "Le calcium (<i>Z</i> = 20)",
+"ko": [
+"Le zirconium (<i>Z</i> = 40)",
+"L'argon (<i>Z</i> = 18)",
+"Le potassium (<i>Z</i> = 19)"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "À quel élément le noyau <span class=\"nuc\"><span class=\"az\"><span>16</span><span>8</span></span>?</span> appartient-il ?",
+"ok": "L'oxygène (<i>Z</i> = 8)",
+"ko": [
+"Le soufre (<i>Z</i> = 16)",
+"L'azote (<i>Z</i> = 7)",
+"Le carbone (<i>Z</i> = 6)"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "Le noyau d'un atome contient 13 protons et 14 neutrons. À quel élément cet atome appartient-il ?",
+"ok": "L'aluminium (<i>Z</i> = 13)",
+"ko": [
+"Le silicium (<i>Z</i> = 14)",
+"Le cobalt (<i>Z</i> = 27)",
+"Le magnésium (<i>Z</i> = 12)"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "On ajoute un neutron au noyau d'un atome d'hydrogène. On obtient un atome :",
+"ok": "D'hydrogène",
+"ko": [
+"D'hélium",
+"De lithium",
+"D'un élément de numéro atomique 2"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "On ajoute un proton au noyau d'un atome de carbone (<i>Z</i> = 6). On obtient un noyau :",
+"ok": "D'azote",
+"ko": [
+"De carbone",
+"D'oxygène",
+"De bore"
+],
+"c": "ANA",
+"p": true,
+"t": true
+},
+{
+"q": "On retire un électron à un atome de sodium. On obtient :",
+"ok": "L'ion sodium Na<sup>+</sup>",
+"ko": [
+"Un atome de néon",
+"L'ion Na<sup>−</sup>",
+"Un atome de magnésium"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Des isotopes sont des atomes qui ont :",
+"ok": "Le même numéro atomique, mais des nombres de neutrons différents",
+"ko": [
+"Le même nombre de masse, mais des numéros atomiques différents",
+"Le même nombre de neutrons, mais des numéros atomiques différents",
+"Le même numéro atomique et le même nombre de masse"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Les noyaux <span class=\"nuc\"><span class=\"az\"><span>12</span><span>6</span></span>C</span> et <span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span> sont :",
+"ok": "Des isotopes du carbone",
+"ko": [
+"Des noyaux de deux éléments différents",
+"Des ions",
+"Des noyaux identiques"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Les noyaux <span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span> et <span class=\"nuc\"><span class=\"az\"><span>14</span><span>7</span></span>N</span> sont-ils isotopes ?",
+"ok": "Non, car ils n'ont pas le même nombre de protons",
+"ko": [
+"Oui, car ils ont le même nombre de masse",
+"Oui, car ils ont le même nombre de neutrons",
+"Non, car ils n'ont pas le même nombre de masse"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Les noyaux <span class=\"nuc\"><span class=\"az\"><span>40</span><span>18</span></span>Ar</span>, <span class=\"nuc\"><span class=\"az\"><span>40</span><span>19</span></span>K</span> et <span class=\"nuc\"><span class=\"az\"><span>40</span><span>20</span></span>Ca</span> sont :",
+"ok": "Des noyaux de trois éléments différents",
+"ko": [
+"Trois isotopes",
+"Trois isotopes du potassium",
+"Trois noyaux identiques"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Quel noyau est un isotope de <span class=\"nuc\"><span class=\"az\"><span>16</span><span>8</span></span>O</span> ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>18</span><span>8</span></span>O</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>16</span><span>7</span></span>N</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>17</span><span>9</span></span>F</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>20</span><span>10</span></span>Ne</span>"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le nom de l'isotope de l'hydrogène de noyau <span class=\"nuc\"><span class=\"az\"><span>2</span><span>1</span></span>H</span> ?",
+"ok": "Le deutérium",
+"ko": [
+"Le protium",
+"Le tritium",
+"L'hélium"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Quel est le nom de l'isotope de l'hydrogène de noyau <span class=\"nuc\"><span class=\"az\"><span>3</span><span>1</span></span>H</span> ?",
+"ok": "Le tritium",
+"ko": [
+"Le deutérium",
+"Le protium",
+"Le lithium"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau du protium <span class=\"nuc\"><span class=\"az\"><span>1</span><span>1</span></span>H</span> contient-il ?",
+"ok": "0",
+"ko": [
+"1",
+"2",
+"3"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau du tritium <span class=\"nuc\"><span class=\"az\"><span>3</span><span>1</span></span>H</span> contient-il ?",
+"ok": "2",
+"ko": [
+"3",
+"1",
+"0"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Les isotopes <span class=\"nuc\"><span class=\"az\"><span>35</span><span>17</span></span>Cl</span> et <span class=\"nuc\"><span class=\"az\"><span>37</span><span>17</span></span>Cl</span> diffèrent par leur nombre :",
+"ok": "De neutrons",
+"ko": [
+"De protons",
+"D'électrons",
+"Ils ne diffèrent en rien"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de neutrons le noyau <span class=\"nuc\"><span class=\"az\"><span>37</span><span>17</span></span>Cl</span> possède-t-il de plus que le noyau <span class=\"nuc\"><span class=\"az\"><span>35</span><span>17</span></span>Cl</span> ?",
+"ok": "2",
+"ko": [
+"37",
+"20",
+"0"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Deux noyaux ont le même nombre de neutrons mais des nombres de protons différents. Ce sont :",
+"ok": "Des noyaux de deux éléments différents",
+"ko": [
+"Des isotopes",
+"Des ions",
+"Deux fois le même noyau"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Deux atomes isotopes ont nécessairement le même :",
+"ok": "Numéro atomique <i>Z</i>",
+"ko": [
+"Nombre de masse <i>A</i>",
+"Nombre de neutrons",
+"Symbole de noyau complet"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Le noyau <span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span> est instable, le noyau <span class=\"nuc\"><span class=\"az\"><span>12</span><span>6</span></span>C</span> est stable. Ces deux noyaux :",
+"ok": "Sont des isotopes du carbone",
+"ko": [
+"Appartiennent à deux éléments différents",
+"Ont le même nombre de neutrons",
+"N'ont pas le même nombre de protons"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Quels noyaux sont isotopes ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>10</span><span>5</span></span>B</span> et <span class=\"nuc\"><span class=\"az\"><span>11</span><span>5</span></span>B</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>11</span><span>5</span></span>B</span> et <span class=\"nuc\"><span class=\"az\"><span>11</span><span>6</span></span>C</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>12</span><span>6</span></span>C</span> et <span class=\"nuc\"><span class=\"az\"><span>13</span><span>7</span></span>N</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>14</span><span>7</span></span>N</span> et <span class=\"nuc\"><span class=\"az\"><span>14</span><span>6</span></span>C</span>"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Le bore a pour numéro atomique <i>Z</i> = 5. Quel symbole est celui d'un isotope du bore ?",
+"ok": "<span class=\"nuc\"><span class=\"az\"><span>11</span><span>5</span></span>B</span>",
+"ko": [
+"<span class=\"nuc\"><span class=\"az\"><span>5</span><span>11</span></span>B</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>11</span><span>6</span></span>B</span>",
+"<span class=\"nuc\"><span class=\"az\"><span>11</span><span>5</span></span>C</span>"
+],
+"c": "VAL",
+"p": false,
+"t": false
+},
+{
+"q": "Un cation est :",
+"ok": "Un ion chargé positivement, formé par perte d'électrons",
+"ko": [
+"Un ion chargé positivement, formé par gain d'électrons",
+"Un ion chargé négativement, formé par perte d'électrons",
+"Un atome qui a gagné des protons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Un anion est :",
+"ok": "Un ion chargé négativement, formé par gain d'électrons",
+"ko": [
+"Un ion chargé négativement, formé par perte d'électrons",
+"Un ion chargé positivement, formé par gain d'électrons",
+"Un atome qui a perdu des protons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Un atome gagne deux électrons. Il devient :",
+"ok": "Un anion de charge 2−",
+"ko": [
+"Un cation de charge 2+",
+"Un atome d'un autre élément",
+"Un isotope de l'atome de départ"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Un atome perd trois électrons. Il devient :",
+"ok": "Un cation de charge 3+",
+"ko": [
+"Un anion de charge 3−",
+"Un atome d'un autre élément",
+"Un isotope de l'atome de départ"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "L'ion Mg<sup>2+</sup> est formé à partir de l'atome de magnésium qui a :",
+"ok": "Perdu deux électrons",
+"ko": [
+"Gagné deux électrons",
+"Perdu deux protons",
+"Gagné deux protons"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "L'ion O<sup>2−</sup> est formé à partir de l'atome d'oxygène qui a :",
+"ok": "Gagné deux électrons",
+"ko": [
+"Perdu deux électrons",
+"Gagné deux protons",
+"Perdu deux protons"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "L'ion Cl<sup>−</sup> est :",
+"ok": "Un anion",
+"ko": [
+"Un cation",
+"Un atome",
+"Un isotope du chlore"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Comment s'écrit l'ion formé quand l'atome d'aluminium perd trois électrons ?",
+"ok": "Al<sup>3+</sup>",
+"ko": [
+"Al<sup>3−</sup>",
+"Al<sub>3</sub>",
+"<sup>3</sup>Al"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Comment s'écrit l'ion formé quand l'atome de soufre gagne deux électrons ?",
+"ok": "S<sup>2−</sup>",
+"ko": [
+"S<sup>2+</sup>",
+"S<sub>2</sub>",
+"<sup>2</sup>S"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Quel est le nom de l'ion F<sup>−</sup> ?",
+"ok": "L'ion fluorure",
+"ko": [
+"L'ion fluor",
+"L'ion fluorite",
+"L'atome de fluor"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le nom de l'ion O<sup>2−</sup> ?",
+"ok": "L'ion oxyde",
+"ko": [
+"L'ion oxygène",
+"L'ion dioxygène",
+"L'ion oxydant"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le nom de l'ion Cl<sup>−</sup> ?",
+"ok": "L'ion chlorure",
+"ko": [
+"L'ion chlore",
+"L'ion dichlore",
+"L'ion chlorate"
+],
+"c": "SAP",
+"p": true,
+"t": false
+},
+{
+"q": "Quel est le nom de l'ion Ca<sup>2+</sup> ?",
+"ok": "L'ion calcium",
+"ko": [
+"L'ion calcure",
+"L'ion dicalcium",
+"L'ion calcaire"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "Quelle est la formule de l'ion potassium ?",
+"ok": "K<sup>+</sup>",
+"ko": [
+"P<sup>+</sup>",
+"K<sup>−</sup>",
+"Po<sup>+</sup>"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quelle est la formule de l'ion sodium ?",
+"ok": "Na<sup>+</sup>",
+"ko": [
+"N<sup>+</sup>",
+"Na<sup>−</sup>",
+"S<sup>+</sup>"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Quelle est la formule de l'ion magnésium ?",
+"ok": "Mg<sup>2+</sup>",
+"ko": [
+"Mg<sup>+</sup>",
+"Mg<sup>2−</sup>",
+"Mn<sup>2+</sup>"
+],
+"c": "SAP",
+"p": true,
+"t": true
+},
+{
+"q": "Combien d'électrons l'ion F<sup>−</sup> (<i>Z</i> = 9) possède-t-il ?",
+"ok": "10",
+"ko": [
+"9",
+"8",
+"18"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion O<sup>2−</sup> (<i>Z</i> = 8) possède-t-il ?",
+"ok": "10",
+"ko": [
+"8",
+"6",
+"16"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion Ca<sup>2+</sup> (<i>Z</i> = 20) possède-t-il ?",
+"ok": "18",
+"ko": [
+"20",
+"22",
+"40"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion Al<sup>3+</sup> (<i>Z</i> = 13) possède-t-il ?",
+"ok": "10",
+"ko": [
+"13",
+"16",
+"26"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion <span class=\"nuc\"><span class=\"az\"><span>23</span><span>11</span></span>Na<sup>+</sup></span> possède-t-il ?",
+"ok": "10",
+"ko": [
+"11",
+"12",
+"22"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion <span class=\"nuc\"><span class=\"az\"><span>39</span><span>19</span></span>K<sup>+</sup></span> possède-t-il ?",
+"ok": "18",
+"ko": [
+"19",
+"20",
+"38"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion <span class=\"nuc\"><span class=\"az\"><span>32</span><span>16</span></span>S<sup>2−</sup></span> possède-t-il ?",
+"ok": "18",
+"ko": [
+"16",
+"14",
+"32"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien de protons l'ion F<sup>−</sup> (<i>Z</i> = 9) contient-il ?",
+"ok": "9",
+"ko": [
+"10",
+"8",
+"19"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien de protons l'ion <span class=\"nuc\"><span class=\"az\"><span>24</span><span>12</span></span>Mg<sup>2+</sup></span> contient-il ?",
+"ok": "12",
+"ko": [
+"10",
+"14",
+"24"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien de neutrons l'ion <span class=\"nuc\"><span class=\"az\"><span>35</span><span>17</span></span>Cl<sup>−</sup></span> contient-il ?",
+"ok": "18",
+"ko": [
+"19",
+"17",
+"35"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien de neutrons l'ion <span class=\"nuc\"><span class=\"az\"><span>40</span><span>20</span></span>Ca<sup>2+</sup></span> contient-il ?",
+"ok": "20",
+"ko": [
+"18",
+"22",
+"40"
+],
+"c": "REA",
+"p": true,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion H<sup>+</sup> possède-t-il ?",
+"ok": "0",
+"ko": [
+"1",
+"2",
+"3"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "Combien d'électrons l'ion H<sup>−</sup> possède-t-il ?",
+"ok": "2",
+"ko": [
+"0",
+"1",
+"3"
+],
+"c": "REA",
+"p": false,
+"t": false
+},
+{
+"q": "L'ion H<sup>+</sup> formé à partir de l'atome <span class=\"nuc\"><span class=\"az\"><span>1</span><span>1</span></span>H</span> est constitué :",
+"ok": "D'un seul proton",
+"ko": [
+"D'un proton et d'un électron",
+"D'un seul électron",
+"D'un proton et d'un neutron"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Une entité possède 11 protons et 10 électrons. Il s'agit :",
+"ok": "De l'ion Na<sup>+</sup>",
+"ko": [
+"De l'atome de néon",
+"De l'ion Na<sup>−</sup>",
+"De l'ion Ne<sup>+</sup>"
+],
+"c": "ANA",
+"p": true,
+"t": true
+},
+{
+"q": "Une entité possède 17 protons et 18 électrons. Il s'agit :",
+"ok": "De l'ion Cl<sup>−</sup>",
+"ko": [
+"De l'atome d'argon",
+"De l'ion Cl<sup>+</sup>",
+"De l'ion Ar<sup>−</sup>"
+],
+"c": "ANA",
+"p": true,
+"t": true
+},
+{
+"q": "Une entité possède 8 protons et 10 électrons. Il s'agit :",
+"ok": "De l'ion O<sup>2−</sup>",
+"ko": [
+"De l'atome de néon",
+"De l'ion O<sup>2+</sup>",
+"De l'ion F<sup>−</sup>"
+],
+"c": "ANA",
+"p": false,
+"t": true
+},
+{
+"q": "Une entité possède 10 protons et 10 électrons. Il s'agit :",
+"ok": "De l'atome de néon",
+"ko": [
+"De l'ion Na<sup>+</sup>",
+"De l'ion O<sup>2−</sup>",
+"De l'ion F<sup>−</sup>"
+],
+"c": "ANA",
+"p": true,
+"t": true
+},
+{
+"q": "Une entité possède 12 protons et 10 électrons. Il s'agit :",
+"ok": "De l'ion Mg<sup>2+</sup>",
+"ko": [
+"De l'atome de néon",
+"De l'ion Na<sup>+</sup>",
+"De l'ion Mg<sup>2−</sup>"
+],
+"c": "ANA",
+"p": false,
+"t": true
+},
+{
+"q": "Lors de la formation d'un ion monoatomique, le nombre de protons du noyau :",
+"ok": "Ne change pas",
+"ko": [
+"Augmente pour un anion",
+"Diminue pour un cation",
+"Devient égal au nombre d'électrons"
+],
+"c": "ANA",
+"p": true,
+"t": false
+},
+{
+"q": "Lors de la formation d'un ion monoatomique, l'atome gagne ou perd :",
+"ok": "Des électrons",
+"ko": [
+"Des protons",
+"Des neutrons",
+"Des protons et des électrons"
+],
+"c": "SAP",
+"p": false,
+"t": false
+},
+{
+"q": "L'ion Na<sup>+</sup> et l'atome de néon (<i>Z</i> = 10) ont le même nombre :",
+"ok": "D'électrons",
+"ko": [
+"De protons",
+"De protons et de neutrons",
+"De charges positives"
+],
+"c": "ANA",
+"p": true,
+"t": true
+},
+{
+"q": "L'atome de chlore Cl et l'ion chlorure Cl<sup>−</sup> ont le même nombre :",
+"ok": "De protons",
+"ko": [
+"D'électrons",
+"De charges négatives",
+"Aucune des propositions"
+],
+"c": "ANA",
+"p": false,
+"t": false
+},
+{
+"q": "Un élève trouve que le noyau <span class=\"nuc\"><span class=\"az\"><span>7</span><span>3</span></span>Li</span> contient 10 neutrons. Quelle erreur a-t-il commise ?",
+"ok": "Il a calculé <i>A</i> + <i>Z</i> au lieu de <i>A</i> − <i>Z</i>",
+"ko": [
+"Aucune, son résultat est correct",
+"Il a confondu protons et électrons",
+"Il a oublié la charge du noyau"
+],
+"c": "VAL",
+"p": false,
+"t": false
+},
+{
+"q": "Un élève affirme : « l'ion Mg<sup>2+</sup> (<i>Z</i> = 12) possède 14 électrons ». Que penser de cette affirmation ?",
+"ok": "Elle est fausse : l'ion possède 10 électrons",
+"ko": [
+"Elle est correcte : l'atome a gagné 2 électrons",
+"Elle est fausse : l'ion possède 12 électrons",
+"Elle est fausse : un ion ne possède pas d'électrons"
+],
+"c": "VAL",
+"p": true,
+"t": false
+},
+{
+"q": "Un élève écrit <span class=\"nuc\"><span class=\"az\"><span>6</span><span>12</span></span>C</span> pour le noyau de carbone 12. Cette écriture :",
+"ok": "Est fausse : <i>A</i> et <i>Z</i> sont inversés",
+"ko": [
+"Est correcte",
+"Est fausse : il manque la charge",
+"Est fausse : le carbone 12 n'existe pas"
+],
+"c": "VAL",
+"p": false,
+"t": false
+},
+{
+"q": "Un élève écrit <span class=\"nuc\"><span class=\"az\"><span>12</span><span>7</span></span>C</span>. Cette écriture :",
+"ok": "Est fausse : le carbone a pour numéro atomique 6",
+"ko": [
+"Est correcte : c'est un isotope du carbone",
+"Est correcte : c'est un ion du carbone",
+"Est fausse : <i>A</i> doit être inférieur à <i>Z</i>"
+],
+"c": "VAL",
+"p": true,
+"t": true
+},
+{
+"q": "Un calcul donne un nombre de neutrons égal à −3. Ce résultat :",
+"ok": "Est impossible : une erreur a été commise",
+"ko": [
+"Correspond à un ion négatif",
+"Correspond à un noyau instable",
+"Est possible pour les gros noyaux"
+],
+"c": "VAL",
+"p": true,
+"t": false
+},
+{
+"q": "Un élève affirme que le noyau <span class=\"nuc\"><span class=\"az\"><span>238</span><span>92</span></span>U</span> contient 238 neutrons. Que penser de cette affirmation ?",
+"ok": "Elle est fausse : il contient 146 neutrons",
+"ko": [
+"Elle est correcte",
+"Elle est fausse : il contient 92 neutrons",
+"Elle est fausse : il contient 330 neutrons"
+],
+"c": "VAL",
+"p": false,
+"t": false
+},
+{
+"q": "Atomes et ions : quelle affirmation est <b>fausse</b> ?",
+"ok": "Un ion possède autant de protons que d'électrons",
+"ko": [
+"Un atome possède autant de protons que d'électrons",
+"Le noyau contient les protons et les neutrons",
+"Un neutron n'a pas de charge électrique"
+],
+"c": "VAL",
+"p": true,
+"t": false
+},
+{
+"q": "Isotopes : quelle affirmation est <b>fausse</b> ?",
+"ok": "Deux isotopes ont le même nombre de masse",
+"ko": [
+"Deux isotopes ont le même numéro atomique",
+"Deux isotopes appartiennent au même élément",
+"Deux isotopes ont des nombres de neutrons différents"
+],
+"c": "VAL",
+"p": true,
+"t": false
+},
+{
+"q": "Ions : quelle affirmation est <b>fausse</b> ?",
+"ok": "Un cation est formé par gain d'électrons",
+"ko": [
+"Un anion est chargé négativement",
+"Un cation possède moins d'électrons que de protons",
+"La formation d'un ion ne modifie pas le noyau"
+],
+"c": "VAL",
+"p": true,
+"t": false
+},
+{
+"q": "Quelle affirmation est exacte ?",
+"ok": "L'ion F<sup>−</sup> possède plus d'électrons que l'atome F",
+"ko": [
+"L'ion F<sup>−</sup> possède plus de protons que l'atome F",
+"L'ion F<sup>−</sup> et l'atome F appartiennent à deux éléments différents",
+"L'ion F<sup>−</sup> est un cation"
+],
+"c": "VAL",
+"p": false,
+"t": false
+}
+];
+const ELEMENTS = [{"z": 1, "s": "H", "n": "Hydrogène", "l": 1, "c": 1}, {"z": 2, "s": "He", "n": "Hélium", "l": 1, "c": 8}, {"z": 3, "s": "Li", "n": "Lithium", "l": 2, "c": 1}, {"z": 4, "s": "Be", "n": "Béryllium", "l": 2, "c": 2}, {"z": 5, "s": "B", "n": "Bore", "l": 2, "c": 3}, {"z": 6, "s": "C", "n": "Carbone", "l": 2, "c": 4}, {"z": 7, "s": "N", "n": "Azote", "l": 2, "c": 5}, {"z": 8, "s": "O", "n": "Oxygène", "l": 2, "c": 6}, {"z": 9, "s": "F", "n": "Fluor", "l": 2, "c": 7}, {"z": 10, "s": "Ne", "n": "Néon", "l": 2, "c": 8}, {"z": 11, "s": "Na", "n": "Sodium", "l": 3, "c": 1}, {"z": 12, "s": "Mg", "n": "Magnésium", "l": 3, "c": 2}, {"z": 13, "s": "Al", "n": "Aluminium", "l": 3, "c": 3}, {"z": 14, "s": "Si", "n": "Silicium", "l": 3, "c": 4}, {"z": 15, "s": "P", "n": "Phosphore", "l": 3, "c": 5}, {"z": 16, "s": "S", "n": "Soufre", "l": 3, "c": 6}, {"z": 17, "s": "Cl", "n": "Chlore", "l": 3, "c": 7}, {"z": 18, "s": "Ar", "n": "Argon", "l": 3, "c": 8}, {"z": 19, "s": "K", "n": "Potassium", "l": 4, "c": 1}, {"z": 20, "s": "Ca", "n": "Calcium", "l": 4, "c": 2}];
+const NB_QUESTIONS = 20, NB_PIEGES = 4, DUREE = 30;
+const AUCUNE = "Aucune des propositions";
+
+const $ = id => document.getElementById(id);
+function melange(t) { t = t.slice(); for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [t[i], t[j]] = [t[j], t[i]]; } return t; }
+
+function construireClassif() {
+  let h = '<div class="grille">';
+  ELEMENTS.forEach(e => {
+    h += '<div class="el" style="grid-row:' + e.l + ';grid-column:' + e.c + '" title="' + e.n + ' (Z = ' + e.z + ')">'
+       + '<span class="z">' + e.z + '</span><span class="s">' + e.s + '</span><span class="n">' + e.n + '</span></div>';
+  });
+  $("classif").innerHTML = h + '</div>';
+}
+construireClassif();
+
+let tirage = [], rang = 0, score = 0, minuteur = null, debut = 0, repondu = false;
+
+function tirer() {
+  const pieges = melange(BANQUE.filter(b => b.p)).slice(0, NB_PIEGES);
+  const autres = melange(BANQUE.filter(b => !b.p)).slice(0, NB_QUESTIONS - pieges.length);
+  return melange(pieges.concat(autres));
+}
+
+function commencer() {
+  tirage = tirer(); rang = 0; score = 0;
+  $("accueil").classList.add("cache"); $("fin").classList.add("cache"); $("jeu").classList.remove("cache");
+  afficher();
+}
+
+function afficher() {
+  const b = tirage[rang];
+  repondu = false;
+  $("numero").textContent = "Question " + (rang + 1) + " / " + NB_QUESTIONS;
+  $("enonce").innerHTML = b.q;
+  $("verdict").textContent = ""; $("verdict").className = "verdict";
+  $("suivante").classList.add("cache");
+  $("classif").classList.toggle("cache", !b.t);
+  let options = melange([b.ok].concat(b.ko));
+  if (options.includes(AUCUNE)) options = options.filter(o => o !== AUCUNE).concat([AUCUNE]);
+  const zone = $("choix"); zone.innerHTML = "";
+  options.forEach(o => {
+    const bt = document.createElement("button");
+    bt.innerHTML = o; bt.dataset.juste = (o === b.ok) ? "1" : "0";
+    bt.addEventListener("click", () => repondre(bt));
+    zone.appendChild(bt);
+  });
+  debut = Date.now(); majChrono();
+  clearInterval(minuteur); minuteur = setInterval(majChrono, 100);
+}
+
+function majChrono() {
+  const reste = Math.max(0, DUREE - (Date.now() - debut) / 1000);
+  $("chrono").textContent = Math.ceil(reste) + " s";
+  $("chrono").classList.toggle("urgent", reste <= 5);
+  $("jauge").style.width = (100 * reste / DUREE) + "%";
+  if (reste <= 0) repondre(null);
+}
+
+function repondre(bt) {
+  if (repondu) return;
+  repondu = true; clearInterval(minuteur);
+  const boutons = Array.from($("choix").children);
+  boutons.forEach(x => { x.disabled = true; if (x.dataset.juste === "1") x.classList.add("juste"); });
+  const v = $("verdict");
+  if (bt && bt.dataset.juste === "1") { score++; v.textContent = "Bonne réponse."; v.classList.add("juste"); }
+  else {
+    if (bt) bt.classList.add("faux");
+    v.textContent = bt ? "Mauvaise réponse." : "Temps écoulé.";
+    v.classList.add("faux");
+  }
+  const s = $("suivante");
+  s.textContent = (rang + 1 < NB_QUESTIONS) ? "Question suivante" : "Voir la note";
+  s.classList.remove("cache"); s.focus();
+}
+
+function suivante() {
+  rang++;
+  if (rang < NB_QUESTIONS) { afficher(); return; }
+  $("jeu").classList.add("cache"); $("fin").classList.remove("cache");
+  $("note").textContent = score + " / 20";
+}
+
+$("commencer").addEventListener("click", commencer);
+$("suivante").addEventListener("click", suivante);
+$("rejouer").addEventListener("click", commencer);
+</script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interférences — Surface de l'eau</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f5f5f4;
+    color: #1c1c1b;
+    min-height: 100vh;
+    padding: 1.5rem;
+  }
+  h1 { font-size: 1.2rem; font-weight: 500; margin-bottom: 1.2rem; }
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 20px;
+    align-items: start;
+    max-width: 1100px;
+  }
+  .panel {
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 10px;
+    padding: 1rem;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 500; text-transform: uppercase;
+    letter-spacing: .07em; color: #888; margin: 14px 0 6px;
+  }
+  .section-title:first-child { margin-top: 0; }
+  .ctrl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 2px 6px; margin: 7px 0; font-size: 13px; color: #555;
+  }
+  .ctrl label { grid-column: 1/2; grid-row: 1; font-size: 12px; }
+  .ctrl input[type=range] { grid-column: 1/2; grid-row: 2; width: 100%; accent-color: #4a6cf7; min-width: 0; }
+  .ctrl span { grid-column: 2/3; grid-row: 1/3; font-size: 13px; font-weight: 500; color: #1c1c1b; text-align: right; align-self: center; white-space: nowrap; }
+  .chk-row { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .chk-row label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #444; cursor: pointer; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .chip { background: #f5f5f4; border: 0.5px solid #e0e0de; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  .chip.full { grid-column: 1/-1; }
+  .chip .cl { color: #888; display: block; margin-bottom: 2px; }
+  .chip .cv { font-weight: 500; font-size: 14px; color: #1c1c1b; }
+  canvas { display: block; width: 100%; border-radius: 10px; }
+  .canvas-wrap { background: #fff; border-radius: 10px; border: 0.5px solid #ddd; padding: 10px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+  button {
+    flex: 1; font-size: 12px; padding: 6px 8px;
+    border: 0.5px solid #ccc; border-radius: 7px;
+    background: #fff; cursor: pointer; color: #333;
+  }
+  button:hover { background: #f0f0ef; }
+  button.active { background: #1c1c1b; color: #fff; border-color: #1c1c1b; }
+  @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Interférences à la surface de l'eau — Vue de dessus</h1>
+<div class="layout">
+
+  <div class="panel">
+    <div class="section-title">Sources</div>
+    <div class="ctrl">
+      <label>Longueur d'onde λ (cm)</label>
+      <input type="range" id="lam" min="1" max="15" value="5" step="0.5">
+      <span id="lam-v">5.0 cm</span>
+    </div>
+    <div class="ctrl">
+      <label>Écart sources <i>d</i> (cm)</label>
+      <input type="range" id="dd" min="2" max="30" value="12" step="1">
+      <span id="dd-v">12 cm</span>
+    </div>
+
+    <div class="section-title">Animation</div>
+    <div class="ctrl">
+      <label>Vitesse</label>
+      <input type="range" id="speed" min="0.2" max="3" value="1" step="0.1">
+      <span id="speed-v">×1.0</span>
+    </div>
+    <div class="ctrl">
+      <label>Amplitude</label>
+      <input type="range" id="amp" min="0.3" max="1.5" value="1" step="0.05">
+      <span id="amp-v">1.0</span>
+    </div>
+
+    <div class="section-title">Affichage</div>
+    <div class="chk-row">
+      <label><input type="checkbox" id="ck-lignes" checked> Lignes de nœuds</label>
+      <label><input type="checkbox" id="ck-ventres"> Lignes de ventres</label>
+      <label><input type="checkbox" id="ck-pause"> Pause</label>
+    </div>
+
+    <div class="info-grid">
+      <div class="chip full"><span class="cl">Interfrange (loin des sources)</span><span class="cv" id="iv">—</span></div>
+      <div class="chip"><span class="cl">λ / d</span><span class="cv" id="ratio">—</span></div>
+      <div class="chip"><span class="cl">Ordres de nœuds</span><span class="cv" id="nnodes">—</span></div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-instant" class="active">Instantané</button>
+      <button id="btn-enveloppe">Enveloppe</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="canvas-wrap">
+      <canvas id="cv"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let t = 0, animId = null, mode = 'instant';
+
+function getParams() {
+  return {
+    lam   : +$('lam').value  / 100,   // m
+    d     : +$('dd').value   / 100,
+    speed : +$('speed').value,
+    amp   : +$('amp').value,
+    showNodes  : $('ck-lignes').checked,
+    showVentres: $('ck-ventres').checked,
+    paused: $('ck-pause').checked,
+  };
+}
+
+function updateLabels(p) {
+  $('lam-v').textContent  = (+$('lam').value).toFixed(1) + ' cm';
+  $('dd-v').textContent   = $('dd').value + ' cm';
+  $('speed-v').textContent = '×' + (+$('speed').value).toFixed(1);
+  $('amp-v').textContent  = (+$('amp').value).toFixed(2);
+  const i = p.lam * 100 / (p.d * 100) * 100; // cm, approx loin
+  $('iv').textContent     = (p.lam / p.d * 100).toFixed(1) + ' cm (axe lointain)';
+  $('ratio').textContent  = (p.lam / p.d).toFixed(3);
+  const nn = Math.floor(p.d / p.lam);
+  $('nnodes').textContent = nn > 0 ? '±1 … ±' + nn : '0';
+}
+
+function render() {
+  const cv = $('cv');
+  const dpr = window.devicePixelRatio || 1;
+  const displayW = cv.parentElement.clientWidth - 20;
+  const displayH = Math.round(displayW * 0.72);
+  if (cv.width !== displayW * dpr || cv.height !== displayH * dpr) {
+    cv.width  = displayW * dpr;
+    cv.height = displayH * dpr;
+    cv.style.width  = displayW + 'px';
+    cv.style.height = displayH + 'px';
+  }
+  const W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+
+  const p = getParams();
+  updateLabels(p);
+
+  // domaine physique : [-R, R] × [-R*H/W, R*H/W]
+  const R = 0.45; // mètres
+  const scaleX = W / (2 * R);
+  const scaleY = H / (2 * R * H / W);
+  const scale  = Math.min(scaleX, scaleY);
+  const cx = W / 2, cy = H / 2;
+
+  function toScreen(px, py) {
+    return [cx + px * scale, cy - py * scale];
+  }
+
+  // positions des deux sources
+  const s1 = [0, -p.d / 2];
+  const s2 = [0,  p.d / 2];
+
+  // --- pixel par pixel ---
+  const imgData = ctx.createImageData(W, H);
+  const buf = imgData.data;
+  const k = 2 * Math.PI / p.lam;
+  const omega_t = 2 * Math.PI * t;
+
+  for (let py = 0; py < H; py++) {
+    for (let px = 0; px < W; px++) {
+      // coordonnées physiques
+      const x = (px - cx) / scale;
+      const y = (cy - py) / scale;
+
+      const r1 = Math.sqrt((x - s1[0]) ** 2 + (y - s1[1]) ** 2);
+      const r2 = Math.sqrt((x - s2[0]) ** 2 + (y - s2[1]) ** 2);
+
+      let val;
+      if (mode === 'enveloppe') {
+        // amplitude résultante (enveloppe temporelle)
+        const A = 2 * Math.abs(Math.cos(k * (r1 - r2) / 2));
+        val = A / 2; // normalisé 0..1
+      } else {
+        // champ instantané
+        const u1 = Math.cos(k * r1 - omega_t) / Math.max(0.3, Math.sqrt(r1 / 0.05));
+        const u2 = Math.cos(k * r2 - omega_t) / Math.max(0.3, Math.sqrt(r2 / 0.05));
+        val = (u1 + u2) * p.amp * 0.5;
+      }
+
+      // couleur eau : fond bleu foncé, crêtes claires, creux foncés
+      let rr, gg, bb;
+      if (mode === 'enveloppe') {
+        const v = Math.min(1, val);
+        rr = Math.round(10  + v * 120);
+        gg = Math.round(40  + v * 140);
+        bb = Math.round(100 + v * 120);
+      } else {
+        const v = Math.max(-1, Math.min(1, val));
+        if (v >= 0) {
+          rr = Math.round(30  + v * 160);
+          gg = Math.round(80  + v * 160);
+          bb = Math.round(160 + v * 80);
+        } else {
+          const u = -v;
+          rr = Math.round(30  - u * 20);
+          gg = Math.round(80  - u * 60);
+          bb = Math.round(160 - u * 80);
+        }
+      }
+
+      const idx = (py * W + px) * 4;
+      buf[idx]     = rr;
+      buf[idx + 1] = gg;
+      buf[idx + 2] = bb;
+      buf[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  // --- lignes de nœuds (delta r = (n+0.5)*lambda) ---
+  if (p.showNodes) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.2; ctx.setLineDash([]);
+    const maxOrd = Math.ceil(p.d / p.lam) + 1;
+    for (let n = -maxOrd; n <= maxOrd; n++) {
+      const delta = (n + 0.5) * p.lam;
+      if (Math.abs(delta) >= p.d) continue;
+      drawHyperbola(ctx, s1, s2, delta, scale, cx, cy, W, H);
+    }
+  }
+
+  // --- lignes de ventres (delta r = n*lambda) ---
+  if (p.showVentres) {
+    ctx.strokeStyle = 'rgba(255,220,80,0.7)';
+    ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+    const maxOrd = Math.ceil(p.d / p.lam) + 1;
+    for (let n = -maxOrd; n <= maxOrd; n++) {
+      const delta = n * p.lam;
+      if (Math.abs(delta) > p.d) continue;
+      drawHyperbola(ctx, s1, s2, delta, scale, cx, cy, W, H);
+    }
+    ctx.setLineDash([]);
+  }
+
+  // --- sources (flotteurs) ---
+  [[s1, '1'], [s2, '2']].forEach(([s, lbl]) => {
+    const [sx, sy] = toScreen(s[0], s[1]);
+    // animation du flotteur
+    const rOff = mode === 'instant' ? Math.cos(omega_t) * 5 * p.amp : 0;
+    // cercles d'onde
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 0.7;
+    for (let ring = 1; ring <= 6; ring++) {
+      const rPhys = (ring * p.lam * 0.5 + (t * p.speed * p.lam * 0.3) % (p.lam)) ;
+      const rScr  = rPhys * scale;
+      if (rScr > W) continue;
+      ctx.beginPath(); ctx.arc(sx, sy, rScr, 0, Math.PI * 2); ctx.stroke();
+    }
+    // flotteur
+    ctx.fillStyle = '#f0c060';
+    ctx.strokeStyle = '#a07020'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy + rOff * dpr * 0.3, 8 * dpr, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // label
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${11 * dpr}px system-ui,sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('S' + lbl, sx, sy + rOff * dpr * 0.3);
+  });
+  ctx.textBaseline = 'alphabetic';
+
+  // --- cotation d ---
+  const [sx1, sy1] = toScreen(s1[0], s1[1]);
+  const [sx2, sy2] = toScreen(s2[0], s2[1]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 0.8; ctx.setLineDash([3,2]);
+  ctx.beginPath(); ctx.moveTo(sx1 - 22, sy1); ctx.lineTo(sx1 - 8, sy1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx2 - 22, sy2); ctx.lineTo(sx2 - 8, sy2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(sx1 - 15, sy1); ctx.lineTo(sx2 - 15, sy2);
+  ctx.moveTo(sx1 - 18, sy1 + 6); ctx.lineTo(sx1 - 15, sy1); ctx.lineTo(sx1 - 12, sy1 + 6);
+  ctx.moveTo(sx2 - 18, sy2 - 6); ctx.lineTo(sx2 - 15, sy2); ctx.lineTo(sx2 - 12, sy2 - 6);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = `${10 * dpr}px system-ui,sans-serif`; ctx.textAlign = 'right';
+  ctx.fillText(`d = ${$('dd').value} cm`, sx1 - 26, (sy1 + sy2) / 2 + 4);
+}
+
+function drawHyperbola(ctx, s1, s2, delta, scale, cx, cy, W, H) {
+  // trace r1 - r2 = delta par pas angulaire
+  ctx.beginPath();
+  let started = false;
+  const steps = 800;
+  for (let i = 0; i <= steps; i++) {
+    const theta = -Math.PI / 2 + i / steps * Math.PI;
+    // paramétrisation polaire depuis le milieu
+    // r1 - r2 = delta => hyperbole
+    // on utilise la définition directe: balayage de x,y
+    // plus simple : grille → trop lent ici, on fait un tracé par theta autour de chaque source
+  }
+  // Méthode : marcher le long de l'hyperbole de manière paramétrique
+  // r1 - r2 = delta, avec |delta| < d
+  // On utilise les coord cartésiennes : pour chaque y, résoudre x
+  const d2 = Math.sqrt((s2[0]-s1[0])**2 + (s2[1]-s1[1])**2);
+  const mx = (s1[0]+s2[0])/2, my = (s1[1]+s2[1])/2;
+  const a = Math.abs(delta) / 2;
+  const c = d2 / 2;
+  if (a >= c) return;
+  const b2 = c * c - a * a;
+  // axes de l'hyperbole orientés selon s1->s2
+  const ang = Math.atan2(s2[1]-s1[1], s2[0]-s1[0]);
+  const cosA = Math.cos(ang), sinA = Math.sin(ang);
+  const sign = delta >= 0 ? 1 : -1;
+
+  ctx.beginPath(); started = false;
+  const N = 600;
+  for (let i = 0; i <= N; i++) {
+    const t_p = -4 + i / N * 8; // paramètre hyperbolique (sinh)
+    const xh =  sign * a * Math.cosh(t_p);
+    const yh =  Math.sqrt(b2) * Math.sinh(t_p);
+    // rotation + translation
+    const xw = mx + xh * cosA - yh * sinA;
+    const yw = my + xh * sinA + yh * cosA;
+    const sx = cx + xw * scale;
+    const sy = cy - yw * scale;
+    if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) { started = false; continue; }
+    if (!started) { ctx.moveTo(sx, sy); started = true; }
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.stroke();
+}
+
+function loop() {
+  const p = getParams();
+  if (!p.paused) t += 0.012 * p.speed;
+  render();
+  animId = requestAnimationFrame(loop);
+}
+
+// contrôles
+['lam','dd','speed','amp','ck-lignes','ck-ventres','ck-pause'].forEach(id =>
+  $(id).addEventListener('input', () => { if ($('ck-pause').checked) render(); })
+);
+
+$('btn-instant').addEventListener('click', () => {
+  mode = 'instant';
+  $('btn-instant').classList.add('active');
+  $('btn-enveloppe').classList.remove('active');
+});
+$('btn-enveloppe').addEventListener('click', () => {
+  mode = 'enveloppe';
+  $('btn-enveloppe').classList.add('active');
+  $('btn-instant').classList.remove('active');
+});
+
+window.addEventListener('resize', () => {
+  const cv = $('cv'); cv.width = 0; cv.height = 0;
+});
+
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chimie organique – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Chimie organique – Terminale spécialité</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Structure des entités organiques (p. 5) ; II – Hydrocarbures (p. 7-8) ; III – Groupes caractéristiques (p. 9-10) ; IV – Isomérie de constitution (p. 11-12) ; V – Polymères (p. 13) ; VI – Synthèse organique (p. 15-20) ; VII – Mécanismes réactionnels (p. 21-24) ; VIII – Stratégies de synthèse (p. 25-27) ===== */
+ ["Que représente-t-on dans la représentation de Lewis d’une molécule ?", "Tous les atomes, toutes les liaisons covalentes et tous les doublets non liants.", 5],
+ ["Quelle différence y a-t-il entre une formule développée et une formule de Lewis ?", "Une formule développée est une formule de Lewis sans la donnée des doublets non liants.", 5],
+ ["Que représente-t-on dans une formule semi-développée ?", "Toutes les liaisons sauf celles avec l’hydrogène ; les doublets non liants ne sont pas représentés.", 5],
+ ["Dans une formule topologique, à quoi correspond chaque trait, et écrit-on la lettre C pour l’élément carbone ?", "Chaque trait correspond à une liaison carbone-carbone ; on n’écrit pas la lettre C. Les liaisons avec l’hydrogène ne sont pas représentées.", 5],
+ ["Comment appelle-t-on une molécule organique composée exclusivement d’atomes de carbone et d’hydrogène ?", "Un hydrocarbure.", 7],
+ ["Quelles sont les quatre catégories d’hydrocarbures distinguées dans le cours ?", "Les alcanes, les alcènes, les alcynes et les hydrocarbures cycliques.", 7],
+ ["Comment appelle-t-on le procédé qui consiste à trouver le nom unique d’une molécule, en respectant les règles de l’UICPA ?", "La nomenclature.", 7],
+ ["Comment forme-t-on le nom d’un alcane linéaire ?", "On nomme le squelette carboné, puis on termine le nom par <i>ane</i>.", 7],
+ ["Quels sont, dans l’ordre, les noms des alcanes linéaires à 1, 2, 3 et 4 atomes de carbone ?", "Le méthane, l’éthane, le propane et le butane.", 7],
+ ["Quels sont, dans l’ordre, les noms des alcanes linéaires à 5, 6 et 7 atomes de carbone ?", "Le pentane, l’hexane et l’heptane.", 7],
+ ["Quels sont, dans l’ordre, les noms des alcanes linéaires à 8, 9 et 10 atomes de carbone ?", "L’octane, le nonane et le décane.", 7],
+ ["Comment forme-t-on le nom d’un alcane ramifié, pour la chaîne principale ?", "On nomme la chaîne carbonée la plus longue, en terminant par <i>ane</i> : cette chaîne est dite principale.", 8],
+ ["Par quelle terminaison se termine le nom d’une ramification (radical) d’un alcane ramifié ?", "Par <i>yl</i>.", 8],
+ ["Quelle est la première étape de la méthode pour trouver le nom d’un alcane ?", "Trouver la chaîne carbonée principale (le plus long enchaînement de carbones) et la nommer comme un alcane linéaire.", 8],
+ ["Comment numérote-t-on les ramifications d’un alcane ramifié ?", "De telle sorte que la somme des indices soit la plus petite possible.", 8],
+ ["Quels préfixes multiplicatifs emploie-t-on pour 2, 3 et 4 ramifications identiques ?", "<i>di</i> (2), <i>tri</i> (3) et <i>tétra</i> (4).", 8],
+ ["Dans quel ordre classe-t-on les ramifications différentes dans le nom d’un alcane ?", "Par ordre alphabétique.", 8],
+ ["Quel signe de ponctuation met-on entre une lettre et un indice, et lequel entre deux indices, dans un nom d’alcane ?", "Un tiret entre une lettre et un indice, une virgule entre deux indices.", 8],
+ ["Comment appelle-t-on une chaîne carbonée sur laquelle on peut ajouter des atomes par addition ?", "Une chaîne carbonée insaturée.", 8],
+ ["Quelle terminaison indique une double liaison C=C dans la chaîne principale d’un hydrocarbure, et laquelle une triple liaison C≡C ?", "La terminaison <i>-ène</i> pour une double liaison C=C, la terminaison <i>-yne</i> pour une triple liaison C≡C.", 8],
+ ["Quel préfixe introduit-on devant le nom de l’alcane linéaire de même nombre d’atomes de carbone quand la chaîne principale est cyclique ?", "Le préfixe <i>cyclo</i> (exemple : le cyclohexane).", 8],
+ ["Comment appelle-t-on un enchaînement particulier d’atomes dans une molécule, faisant intervenir des atomes autres que le carbone ?", "Un groupe caractéristique.", 9],
+ ["Comment appelle-t-on un ensemble de molécules qui contiennent toutes le même groupe caractéristique ?", "Une famille organique.", 9],
+ ["Comment s’appelle le groupe caractéristique de la famille des alcools ?", "Le groupe hydroxyle.", 9],
+ ["Quelles familles organiques ont pour groupe caractéristique le groupe carbonyle ?", "Les aldéhydes et les cétones.", 9],
+ ["Comment s’appelle le groupe caractéristique de la famille des acides carboxyliques ?", "Le groupe carboxyle.", 9],
+ ["Comment s’appelle le groupe caractéristique, noté –X, de la famille des halogénoalcanes ?", "Le groupe halogéno.", 10],
+ ["Quelle est la nomenclature simplifiée d’un alcool ?", "Alcan-<i>i</i>-ol.", 9],
+ ["Quelle est la nomenclature simplifiée d’un aldéhyde ?", "Alcanal.", 9],
+ ["Quelle est la nomenclature simplifiée d’une cétone ?", "Alcan-<i>i</i>-one.", 9],
+ ["Quelle est la nomenclature simplifiée d’un acide carboxylique ?", "Acide alcanoïque.", 9],
+ ["Quelle est la nomenclature simplifiée d’un ester ?", "Alcanoate d’alkyle.", 9],
+ ["Quelle est la nomenclature simplifiée d’une amine primaire, d’une amine secondaire et d’une amine tertiaire ?", "Amine primaire : alcan-<i>i</i>-amine ; amine secondaire : <i>N</i>-alkylalcan-<i>i</i>-amine ; amine tertiaire : <i>N</i>-alkyl-<i>N</i>-alkylalcan-<i>i</i>-amine.", 10],
+ ["Quelle est la nomenclature simplifiée d’un amide primaire, d’un amide secondaire et d’un amide tertiaire ?", "Amide primaire : alcanamide ; amide secondaire : <i>N</i>-alkylalcanamide ; amide tertiaire : <i>N</i>-alkyl-<i>N</i>-alkylalcanamide.", 10],
+ ["Quelle est la nomenclature simplifiée d’un halogénoalcane ?", "<i>i</i>-halogénoalcane.", 10],
+ ["À quelle famille organique appartient l’octan-3-amine, et de quelle classe d’amine s’agit-il ?", "À la famille des amines ; c’est une amine primaire (nomenclature : alcan-<i>i</i>-amine).", 10],
+ ["Comment appelle-t-on deux molécules qui ont la même formule brute mais des formules développées différentes ?", "Des isomères de constitution.", 11],
+ ["Quels sont les trois types d’isomères de constitution distingués dans le cours ?", "Les isomères de chaîne, les isomères de position et les isomères de fonction.", 11],
+ ["Comment définit-on des isomères de chaîne ?", "Ce sont des composés isomères qui ont des squelettes carbonés différents.", 11],
+ ["Comment définit-on des isomères de position ?", "Ce sont des composés isomères qui diffèrent par la position du groupement fonctionnel.", 12],
+ ["Comment définit-on des isomères de fonction ?", "Ce sont des composés isomères qui ont des groupements fonctionnels différents.", 12],
+ ["Quels sont les isomères de constitution de formule brute C<sub>4</sub>H<sub>10</sub> ?", "Le butane (CH<sub>3</sub>–CH<sub>2</sub>–CH<sub>2</sub>–CH<sub>3</sub>) et le 2-méthylpropane (CH<sub>3</sub>–CH(CH<sub>3</sub>)–CH<sub>3</sub>).", "11 et 45"],
+ ["Le butane tracé en ligne droite et le butane tracé en ligne coudée sont-ils deux isomères ?", "Non : deux représentations d’une même chaîne sont la même molécule, pas des isomères.", "11 et 45"],
+ ["Quels sont les isomères de chaîne du pentane ?", "Le 2-méthylbutane et le 2,2-diméthylpropane.", "11 et 45"],
+ ["Quels sont les alcools linéaires comportant quatre atomes de carbone ? De quel type d’isomères s’agit-il ?", "Le butan-1-ol et le butan-2-ol : ce sont des isomères de position.", "12 et 45"],
+ ["L’équilibre de tautomérie du pentane-2,4-dione met en jeu une forme qui porte deux groupes carbonyle et une forme qui porte un groupe hydroxyle lié à une liaison C=C et un groupe carbonyle. Quel type d’isomères sont ces deux formes ?", "Des isomères de fonction : elles ont la même formule brute mais des groupes caractéristiques différents.", "12 et 45"],
+ ["Comment appelle-t-on un composé dans lequel des chaînes répétitives forment des molécules géantes ?", "Un polymère (ou macromolécule).", 13],
+ ["Comment appelle-t-on les réactions en chaîne qui permettent de synthétiser des polymères, et par quel préfixe leur nom commence-t-il ?", "Des polymérisations : leur nom commence par le préfixe <i>poly</i> (polycondensation, polyaddition…).", 13],
+ ["Comment appelle-t-on la molécule qui sert à produire la chaîne polymérique ?", "Le monomère.", 13],
+ ["Quel est le monomère du PVC (polychlorure de vinyle) ?", "Le chlorure de vinyle.", 13],
+ ["Comment appelle-t-on l’unité qui permet, par répétition, d’obtenir l’intégralité du polymère, et comment la note-t-on souvent ?", "Le motif du polymère ; on le note souvent entre crochets.", 13],
+ ["Quel est le motif du polystyrène ?", "[ CH<sub>2</sub>–CH(C<sub>6</sub>H<sub>5</sub>) ], répété $n$ fois.", "13 et 45"],
+ ["Comment appelle-t-on le produit dont on cherche à faire la synthèse ?", "Le produit d’intérêt.", 15],
+ ["Quelles sont les trois grandes parties du déroulement d’une synthèse organique ?", "La transformation chimique formant le produit au sein du mélange réactionnel, les étapes de traitement (séparation puis purification) et la caractérisation du produit pur.", 15],
+ ["Quelles sont les deux étapes de traitement d’une synthèse organique ?", "La séparation (ou extraction) du produit d’intérêt du mélange réactionnel, puis la purification.", 15],
+ ["Quel produit obtient-on à la fin de l’étape de séparation, et quel produit obtient-on après la purification ?", "La séparation conduit au produit brut ; la purification du produit brut conduit au produit pur.", 15],
+ ["À quoi sert la caractérisation du produit pur ?", "À vérifier la nature et la pureté du produit formé.", 15],
+ ["Quels moyens permettent de contrôler la vitesse de la transformation chimique lors d’une synthèse organique ?", "Utiliser un catalyseur, ou chauffer à reflux le mélange réactionnel (la température est un facteur cinétique).", 15],
+ ["Comment peut-on augmenter le rendement d’une synthèse en jouant sur les quantités de réactifs, et quel réactif choisit-on ?", "On ajoute un des réactifs en excès : le moins cher.", 16],
+ ["Comment peut-on augmenter le rendement d’une synthèse en agissant sur les produits formés ?", "En éliminant un des produits au fur et à mesure de son apparition.", 16],
+ ["Quel montage permet d’éliminer un des produits de la synthèse au fur et à mesure de sa formation ?", "Le montage de Dean-Stark.", 16],
+ ["On réalise la synthèse d’un produit C à partir de réactifs A et B : A + B ⇌ C + D, en solution. On note $K$ la constante d’équilibre et $Q$<sub>r,i</sub> le quotient de réaction à l’état initial. Dans quel sens évolue le système lorsque l’on ajoute un excès de A, et quel est l’effet sur le rendement ?", "L’excès de A augmente le dénominateur de $Q$<sub>r,i</sub> : $Q$<sub>r,i</sub> devient inférieur à $K$, donc le système évolue dans le sens direct (formation de C et D) : le rendement augmente.", "16 et 45"],
+ ["On réalise la synthèse d’un produit C à partir de réactifs A et B : A + B ⇌ C + D, en solution. On note $K$ la constante d’équilibre et $Q$<sub>r,i</sub> le quotient de réaction à l’état initial. Dans quel sens évolue le système lorsque l’on élimine D au fur et à mesure de sa formation, et quel est l’effet sur le rendement ?", "L’élimination de D diminue le numérateur de $Q$<sub>r,i</sub> : $Q$<sub>r,i</sub> devient inférieur à $K$, donc le système évolue dans le sens direct (formation de C et D) : le rendement augmente.", "16 et 45"],
+ ["Comment sépare-t-on un produit solide du mélange réactionnel ?", "Par filtration (filtration simple sous pression atmosphérique, ou filtration « sous vide » avec un büchner).", 17],
+ ["Comment sépare-t-on un produit liquide du mélange réactionnel, et quel appareil utilise-t-on ?", "Par extraction par un solvant, avec une ampoule à décanter qui sépare la phase aqueuse de la phase organique dans laquelle se trouve le produit brut.", 17],
+ ["Quels sont les trois critères principaux de choix d’un solvant extracteur ?", "L’espèce à extraire doit être plus soluble dans le solvant extracteur que dans le solvant initial ; le solvant extracteur doit être non miscible avec le solvant initial ; les impuretés doivent être peu ou pas solubles dans le solvant extracteur.", 17],
+ ["Comment s’appelle la technique qui consiste à ajouter de l’eau salée à la phase aqueuse lors d’une extraction, et quel est son effet ?", "Le relargage : il fait passer en phase organique les traces de produit se trouvant en phase aqueuse (et sépare mieux les deux phases).", 17],
+ ["Comment purifie-t-on un produit brut solide ?", "Par recristallisation.", 18],
+ ["En quoi consiste la recristallisation d’un produit brut solide ?", "À redissoudre à chaud le produit brut dans le minimum de solvant, choisi pour que, lors du refroidissement, les impuretés restent en solution alors que le produit cristallise à nouveau.", 18],
+ ["Quels sont les deux traitements de la phase organique qui contient un produit brut liquide ?", "Le lavage et le séchage de la phase organique.", 18],
+ ["À quoi sert le lavage de la phase organique ?", "À faire passer en phase aqueuse les impuretés solubles dans l’eau se trouvant en phase organique.", 18],
+ ["À quoi sert le séchage de la phase organique ?", "À éliminer les traces d’eau présentes dans la phase organique.", 18],
+ ["Quelle technique emploie-t-on quand la phase organique lavée et séchée contient, en plus du produit de synthèse, un autre liquide miscible de température d’ébullition différente ?", "Une distillation fractionnée, qui permet d’isoler le produit de synthèse pur et d’éliminer l’autre liquide.", 18],
+ ["Quel appareil permet de mesurer la température de fusion d’un solide synthétisé ?", "Le banc Kofler.", 19],
+ ["Comment sait-on qu’un solide dont on a mesuré la température de fusion au banc Kofler est pur ?", "Le solide est pur si la température de fusion mesurée est égale à la température de fusion attendue.", 19],
+ ["Quelle méthode permet d’identifier les constituants d’un mélange à l’aide d’une plaque et d’un éluant ?", "La chromatographie sur couche mince (CCM).", 19],
+ ["Lors d’une CCM de contrôle d’une synthèse, que dépose-t-on en A, en B et en C sur la ligne de dépôts ?", "En A, une goutte de produit de synthèse dissous dans un solvant ; en B, une goutte de produit de synthèse pur (référence) ; en C, une goutte d’une impureté possible, dans le même solvant.", 19],
+ ["Comment appelle-t-on le mélange de solvants dans lequel on trempe la plaque de CCM, et comment appelle-t-on la montée de ce mélange sur la plaque ?", "Le mélange de solvants est l’éluant ; la montée de l’éluant sur la plaque est l’élution.", 19],
+ ["Que peut-on conclure de deux taches qui ont migré à la même hauteur lors d’une CCM ?", "Elles correspondent à deux espèces chimiques identiques (elles ont migré à la même vitesse).", 19],
+ ["Lors d’une CCM, un produit de synthèse déposé en A donne deux taches après élution, l’une à 2 cm et l’autre à 3 cm de la ligne de dépôts. Le produit B attendu (référence) migre à 2 cm et l’impureté possible C migre à 3 cm. Que peut-on dire de la pureté de A ?", "La tache de A à 2 cm est à la même hauteur que B : A contient le produit B ; la tache à 3 cm est à la même hauteur que C : A contient aussi l’impureté C. Le produit A n’est donc pas pur.", "19 et 45"],
+ ["Quelle est l’expression du rendement $r$ d’une synthèse en fonction de la masse $m$<sub>exp</sub> de produit purifié obtenue et de la masse maximale $m$<sub>max</sub> attendue ?", "$r$ = $m$<sub>exp</sub> / $m$<sub>max</sub>", 20],
+ ["Quelle est l’unité du rendement d’une synthèse, et entre quelles valeurs est-il compris ?", "Le rendement est sans unité et sa valeur est comprise entre 0 et 1 ; on l’exprime souvent sous forme de pourcentage.", 20],
+ ["Que peut-on conclure si l’on obtient un rendement supérieur à 1 ?", "Le produit pesé n’est pas pur.", 20],
+ ["Comment appelle-t-on l’enchaînement d’étapes par lequel une transformation chimique a lieu ?", "Un mécanisme réactionnel.", 21],
+ ["Comment obtient-on le bilan d’une transformation chimique à partir de son mécanisme réactionnel ?", "En additionnant toutes les étapes du mécanisme réactionnel.", 21],
+ ["Que modélisent les flèches courbes dans un mécanisme réactionnel ?", "Des chocs microscopiques entre deux molécules pendant lesquels ont lieu des transferts de doublets d’électrons.", 21],
+ ["Quels sont les deux types de transfert de doublet modélisés par une flèche courbe ?", "Soit la formation d’une liaison entre un atome donneur et un atome accepteur ; soit la rupture d’une liaison, l’atome le plus électronégatif emportant avec lui le doublet.", 21],
+ ["D’où part une flèche courbe et où arrive-t-elle ?", "Elle part toujours d’un doublet et arrive toujours sur un atome.", 21],
+ ["Comment s’appelle la grandeur, notée χ, qui caractérise la capacité d’un atome à attirer les électrons lors de la formation d’une liaison chimique ?", "L’électronégativité.", 22],
+ ["Dans une liaison covalente entre un atome d’hydrogène et un atome d’oxygène, quelle charge partielle porte chacun des deux atomes ?", "L’atome d’hydrogène porte une charge partielle δ+ ; l’atome d’oxygène porte une charge partielle δ−.", 22],
+ ["Lorsque deux atomes sont liés par une liaison covalente polarisée, lequel est le site donneur de doublets et lequel est le site accepteur ?", "L’atome le plus électronégatif de la liaison est le site donneur de doublets ; l’autre atome est le site accepteur.", 22],
+ ["Dans quel cas l’atome d’hydrogène peut-il porter une charge partielle négative ?", "Lorsqu’il est lié à Li.", 22],
+ ["Dans la molécule de chlorométhane, l’atome de chlore est plus électronégatif que l’atome de carbone. Quel atome est le site donneur de doublets d’électrons, et lequel est le site accepteur ?", "Le chlore est le site donneur (charge partielle δ−) ; le carbone est le site accepteur (charge partielle δ+).", "22 et 45"],
+ ["Quel type de site est un atome possédant un doublet non liant ?", "Un site donneur de doublets d’électrons.", 22],
+ ["Quel est le site donneur de doublets d’électrons dans l’eau et dans les ions halogénures ?", "Dans l’eau, l’atome d’oxygène (deux doublets non liants) ; dans un ion halogénure, l’atome d’halogène (doublets non liants).", "22 et 45"],
+ ["Quels atomes sont des sites accepteurs, et comment représente-t-on leur lacune ?", "Les atomes qui ne sont entourés que de 6 électrons de valence ; on représente leur lacune par un rectangle vide.", 23],
+ ["L’ion H<sup>+</sup> et un carbocation sont-ils des sites donneurs ou des sites accepteurs de doublets d’électrons ? Justifier.", "Ce sont des sites accepteurs : H<sup>+</sup> n’a plus d’électron (case quantique vide) ; dans un carbocation, l’atome de carbone chargé positivement n’est entouré que de 6 électrons de valence.", "23 et 45"],
+ ["Comment appelle-t-on une espèce chimique produite par une étape du mécanisme puis consommée dans une autre ?", "Un intermédiaire réactionnel.", 23],
+ ["Quelle est la différence entre un intermédiaire réactionnel et un catalyseur ?", "Un catalyseur est introduit au départ de la réaction, consommé dans une étape puis régénéré dans une autre ; un intermédiaire réactionnel est formé par une étape puis consommé dans une autre : il n’est présent ni au départ ni à la fin.", "23 et 45"],
+ ["Quel est le bilan de la réaction entre un acide carboxylique R–COOH et un alcool R′–OH, dont le mécanisme est catalysé par H<sup>+</sup> ?", "R–COOH + R′–OH ⇌ R–COO–R′ + H<sub>2</sub>O", "24 et 45"],
+ ["Que prévoit la chimie verte ?", "La mise en œuvre de principes pour réduire et éliminer l’usage ou la génération de substances néfastes pour l’environnement.", 25],
+ ["Sur combien de principes fondateurs la chimie verte repose-t-elle ?", "Sur douze principes fondateurs.", 25],
+ ["Quel principe de la chimie verte est énoncé ainsi : « il vaut mieux produire moins de déchets qu’investir dans l’assainissement ou l’élimination des déchets » ?", "Le principe n° 1 : la prévention.", 26],
+ ["Quel principe de la chimie verte demande de concevoir les synthèses pour maximiser l’incorporation des matériaux utilisés au cours du procédé dans le produit final ?", "Le principe n° 2 : l’économie d’atomes.", 26],
+ ["Quel principe de la chimie verte demande de mettre au point des méthodes de synthèse dans les conditions de température et de pression ambiantes ?", "Le principe n° 6 : l’amélioration du rendement énergétique.", 26],
+ ["Quel principe de la chimie verte affirme que les réactifs catalytiques sont plus efficaces que les réactifs stœchiométriques ?", "Le principe n° 9 : la catalyse.", 26],
+ ["Quels sont les quatre axes d’une synthèse écoresponsable ?", "Diminuer son impact environnemental ; limiter la consommation d’énergie ; valoriser les sous-produits ; choisir avec conscience écologique les réactifs, produits et solvants.", 26],
+ ["Comment appelle-t-on une synthèse qui passe par la formation de produits intermédiaires ?", "Une synthèse multi-étapes.", 27],
+ ["Comment appelle-t-on une réaction impliquant un transfert d’électrons entre deux espèces chimiques, et que devient chaque espèce ?", "Une réaction d’oxydoréduction : une espèce s’oxyde (elle perd des électrons) et l’autre se réduit (elle gagne des électrons).", 27],
+ ["Comment appelle-t-on une réaction qui met en jeu le transfert d’un proton H<sup>+</sup> entre deux espèces chimiques ?", "Une réaction acide-base : le proton est cédé par l’acide (donneur de H<sup>+</sup>) et capté par la base (accepteur de H<sup>+</sup>).", 27],
+ ["Comment appelle-t-on une réaction où un atome ou un groupe d’atomes d’une molécule est remplacé par un autre atome ou groupe d’atomes ?", "Une réaction de substitution.", 27],
+ ["Comment appelle-t-on une réaction où un réactif se fixe sur une molécule contenant une double ou une triple liaison, en formant un seul produit ?", "Une réaction d’addition.", 27],
+ ["Comment appelle-t-on une réaction où une molécule perd des atomes ou des groupes d’atomes, souvent en formant une liaison multiple ?", "Une réaction d’élimination.", 27],
+ ["De quel type de réaction relève la transformation CH<sub>3</sub>Br + OH<sup>−</sup> → CH<sub>3</sub>OH + Br<sup>−</sup> ?", "D’une réaction de substitution : l’atome de brome est remplacé par le groupe OH.", 27],
+ ["De quel type de réaction relève la transformation C<sub>2</sub>H<sub>4</sub> + H<sub>2</sub> → C<sub>2</sub>H<sub>6</sub> ?", "D’une réaction d’addition : H<sub>2</sub> se fixe sur la double liaison de C<sub>2</sub>H<sub>4</sub> et forme un seul produit.", 27],
+ ["De quel type de réaction relève la transformation C<sub>2</sub>H<sub>5</sub>Br → C<sub>2</sub>H<sub>4</sub> + HBr ?", "D’une réaction d’élimination : la molécule perd HBr et forme une double liaison.", 27],
+ ["En quoi consiste le principe de protection/déprotection en chimie organique ?", "À introduire un groupe protecteur sur une fonction réactive (groupe protégé) pour éviter des réactions indésirables, puis à le retirer une fois la transformation souhaitée effectuée.", 27],
+ ["Sous quelle forme peut-on protéger un alcool avant d’effectuer une réaction sur une autre partie de la molécule ?", "Sous forme d’éther de silyle (R–O–SiR′<sub>3</sub>).", 27],
+ ["Dans l’étape de protection ROH + TMSCl → ROTMS + HCl, quel est le groupe protégé et quel est le groupe protecteur ?", "Le groupe protégé est le groupe hydroxyle –OH de l’alcool ; le groupe protecteur est le groupe triméthylsilyle TMS (éther silylé –OTMS).", "27 et 45"]
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Chimie organique, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>

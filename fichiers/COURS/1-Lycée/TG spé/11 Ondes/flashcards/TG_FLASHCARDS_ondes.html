@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ondes – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Ondes – Terminale spécialité</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Généralités sur les ondes (p. 5-7) ; II – Les ondes sonores (p. 9-11) ; III – L’effet Doppler (p. 13-14) ; IV – Diffraction (p. 15-16) ; V – Interférence de deux ondes (p. 17-20) ===== */
+ ["Comment appelle-t-on une modification locale et temporaire des propriétés d’un milieu ?", "Une perturbation.", 5],
+ ["Comment appelle-t-on le phénomène de propagation d’une perturbation dans un milieu, sans transport de matière ?", "Une onde.", 5],
+ ["Comment appelle-t-on une onde qui se propage dans un milieu matériel (≠ vide) ?", "Une onde mécanique.", 5],
+ ["Lorsqu’un milieu est traversé par une onde, que se déplace-t-il : de la matière ou de l’énergie ?", "De l’énergie : il n’y a aucun transport de matière.", 5],
+ ["On agite le bout d’une corde. Indiquer la nature de la perturbation.", "Une déformation locale et temporaire de la corde : les points de la corde se déplacent perpendiculairement à la corde au passage de la déformation.", "5 et 33"],
+ ["La lumière est-elle une onde mécanique ? Justifier.", "Non : la lumière se propage aussi dans le vide, qui n’est pas un milieu matériel ; ce n’est donc pas une onde mécanique.", "5 et 33"],
+ ["Comment appelle-t-on une onde capable de se propager dans le milieu qu’elle traverse ?", "Une onde progressive.", 5],
+ ["Comment s’appelle la vitesse de propagation d’une onde progressive ?", "La célérité $c$ de l’onde.", 5],
+ ["La perturbation d’une onde progressive parcourt la distance $d$ pendant la durée ∆$t$. Donner la célérité $c$ de l’onde en fonction de $d$ et de ∆$t$.", "$c$ = $d$ / ∆$t$", 5],
+ ["Quelle est la célérité du son dans l’air à 25 °C ?", "$c$ = 340 m s<sup>−1</sup>.", 5],
+ ["Quelle est la célérité de la lumière dans le vide ?", "$c$ = 3,00 × 10<sup>8</sup> m s<sup>−1</sup>.", 5],
+ ["La célérité d’une onde dépend-elle de la nature du milieu de propagation, de la source, ou des deux ?", "Elle ne dépend que de la nature du milieu de propagation, pas de la source.", 5],
+ ["Comment appelle-t-on une onde dont la perturbation est périodique dans le temps (et donc dans l’espace) ?", "Une onde progressive périodique.", 6],
+ ["Pour une onde progressive périodique, comment s’appelle la durée qui sépare deux instants successifs où la grandeur reprend la même valeur, avec le même sens de variation ?", "La période temporelle $T$.", 6],
+ ["Donner la fréquence $f$ d’une onde périodique en fonction de sa période $T$.", "$f$ = 1 / $T$ ; c’est le nombre de périodes par seconde.", 6],
+ ["Comment s’appelle la période spatiale λ d’une onde progressive périodique ?", "La longueur d’onde.", 6],
+ ["Donner la célérité $c$ d’une onde progressive périodique en fonction de sa longueur d’onde λ et de sa période $T$.", "$c$ = λ / $T$ (pendant une période, la perturbation parcourt la distance d’une longueur d’onde).", 6],
+ ["Une onde sinusoïdale progressive se propage suivant les $x$ croissants. Donner son expression $f$($x$,$t$) en fonction de l’amplitude $A$, de la période $T$, de la longueur d’onde λ et de la phase à l’origine φ.", "$f$($x$,$t$) = $A$ · sin(2 · π · $t$ / $T$ − 2 · π · $x$ / λ + φ)", 7],
+ ["Dans l’expression $f$($x$,$t$) = $A$ · sin(2 · π · $t$ / $T$ − 2 · π · $x$ / λ + φ) d’une onde sinusoïdale progressive, comment s’appelle φ ?", "La phase à l’origine.", 7],
+ ["Une onde sinusoïdale progressive a une phase à l’origine égale à 2π. À quelle onde est-elle identique ?", "À une onde de phase à l’origine nulle, car la fonction sinus est 2π-périodique : sin($x$ + 2 · π) = sin($x$).", 7],
+ ["Dans un gaz au repos, un son est émis par une source immobile. Quelle est la forme des fronts d’onde du son ?", "Sphérique : le son se propage de façon uniforme dans toutes les directions et les points atteints en même temps par l’onde sonore sont des sphères.", 9],
+ ["Comment s’appelle la grandeur, notée $I$, qui correspond à la puissance reçue par unité de surface d’une onde sonore ?", "L’intensité sonore.", 9],
+ ["Pour une onde sonore sphérique émise par une source ponctuelle de puissance $P$, donner l’intensité sonore $I$ à la distance $d$ de la source en fonction de $P$ et de $d$.", "$I$ = $P$ / (4 · π · $d$<sup>2</sup>)", 9],
+ ["Comment appelle-t-on la décroissance de l’intensité sonore avec la distance à la source ?", "L’atténuation géométrique.", 9],
+ ["Comment appelle-t-on le seuil au-dessous duquel un son n’est pas audible par l’oreille humaine ?", "Le seuil d’audibilité.", 10],
+ ["Quelle est la valeur du seuil d’audibilité $I$<sub>0</sub> ?", "$I$<sub>0</sub> = 1 × 10<sup>−12</sup> W m<sup>−2</sup>", 10],
+ ["Pourquoi introduit-on une échelle logarithmique pour caractériser les intensités sonores ?", "L’oreille est sensible à une gamme très étendue d’intensités sonores ; l’échelle logarithmique permet de manipuler des nombres sans puissance de 10.", 10],
+ ["Comment s’appelle la grandeur $L$, exprimée en décibel (dB), qui caractérise une intensité sonore $I$ sur une échelle logarithmique ?", "Le niveau d’intensité sonore.", 10],
+ ["Donner le niveau d’intensité sonore $L$ en fonction de l’intensité sonore $I$ et du seuil d’audibilité $I$<sub>0</sub>.", "$L$ = 10 · log($I$ / $I$<sub>0</sub>), en décibel (dB).", 10],
+ ["Une oreille est à égale distance de deux sources sonores identiques. Le niveau sonore reçu d’une seule source est $L$<sub>1 source</sub>. Donner le niveau sonore $L$<sub>2 sources</sub> reçu des deux sources en fonction de $L$<sub>1 source</sub>.", "$L$<sub>2 sources</sub> = $L$<sub>1 source</sub> + 3 dB", 11],
+ ["Parmi les intensités sonores et les niveaux sonores, lesquels peut-on additionner ?", "Les intensités sonores : on peut les additionner, mais pas les niveaux sonores.", 11],
+ ["Comment s’appelle la grandeur $A$, en décibel, qui caractérise une différence de niveau sonore ?", "L’atténuation.", 11],
+ ["Donner l’atténuation $A$ en fonction du niveau sonore sans atténuation $L$<sub>sans atténuation</sub> et du niveau sonore avec atténuation $L$<sub>avec atténuation</sub>.", "$A$ = $L$<sub>sans atténuation</sub> − $L$<sub>avec atténuation</sub>", 11],
+ ["Comment appelle-t-on l’atténuation d’un son due au milieu (et non à la géométrie) ?", "L’atténuation par absorption.", 11],
+ ["Pour limiter le bruit reçu par les oreilles pendant un concert, proposer une méthode utilisant l’atténuation géométrique.", "S’éloigner des enceintes : la distance à la source augmente, donc l’intensité sonore diminue.", "11 et 33"],
+ ["Pour limiter le bruit reçu par les oreilles pendant un concert, proposer une méthode utilisant l’atténuation par absorption.", "Porter des bouchons d’oreille ou un casque anti-bruit, qui absorbent une partie de l’énergie de l’onde avant qu’elle atteigne le tympan.", "11 et 33"],
+ ["Comment appelle-t-on le phénomène par lequel la fréquence d’une onde perçue par un observateur ($f$<sub>obs</sub>) est différente de celle de la source ($f$<sub>source</sub>) quand la source est en mouvement par rapport à lui ?", "L’effet Doppler.", 13],
+ ["De quel aspect d’un phénomène l’effet Doppler est-il caractéristique ?", "De son aspect ondulatoire.", 13],
+ ["Comment appelle-t-on la différence de fréquence entre la fréquence $f$<sub>source</sub> d’une source en mouvement et la fréquence $f$<sub>obs</sub> perçue par l’observateur ?", "Le décalage Doppler ∆$f$.", 13],
+ ["Donner le décalage Doppler ∆$f$ en fonction de la fréquence de la source $f$<sub>source</sub> et de la fréquence perçue par l’observateur $f$<sub>obs</sub>.", "∆$f$ = |$f$<sub>source</sub> − $f$<sub>obs</sub>|", 13],
+ ["Une ambulance se rapproche d’un observateur sur la route. Le son perçu est-il plus aigu ou plus grave que celui de l’ambulance à l’arrêt, et comment se compare la fréquence perçue à celle de la source ?", "Plus aigu : la fréquence perçue par l’observateur est plus grande que la fréquence de la source.", "13 et 33"],
+ ["Une ambulance s’éloigne d’un observateur sur la route. Le son perçu est-il plus aigu ou plus grave que celui de l’ambulance à l’arrêt, et comment se compare la fréquence perçue à celle de la source ?", "Plus grave : la fréquence perçue par l’observateur est plus petite que la fréquence de la source.", "13 et 33"],
+ ["Une ambulance croise un observateur sur la route. Comment varie la fréquence perçue au moment où elle le croise ?", "Elle varie brusquement.", "13 et 33"],
+ ["Une source ponctuelle émet une onde de fréquence $f$<sub>source</sub> et de célérité $c$, et se rapproche de l’observateur à la vitesse $v$. Donner la fréquence $f$<sub>obs</sub> perçue par l’observateur en fonction de $f$<sub>source</sub>, $v$ et $c$.", "$f$<sub>obs</sub> = $f$<sub>source</sub> / (1 − $v$ / $c$)", 14],
+ ["Une source ponctuelle émet une onde de fréquence $f$<sub>source</sub> et de célérité $c$, et s’éloigne de l’observateur à la vitesse $v$. Donner la fréquence $f$<sub>obs</sub> perçue par l’observateur en fonction de $f$<sub>source</sub>, $v$ et $c$.", "$f$<sub>obs</sub> = $f$<sub>source</sub> / (1 + $v$ / $c$)", 14],
+ ["Comment appelle-t-on le phénomène par lequel la direction de propagation d’une onde est perturbée quand elle rencontre un obstacle de l’ordre de grandeur de sa longueur d’onde (ou inférieur) ?", "La diffraction.", 15],
+ ["Pour toute onde, à partir de quelle taille d’obstacle par rapport à sa longueur d’onde le phénomène de diffraction apparaît-il ?", "Quand l’obstacle est de l’ordre de grandeur de la longueur d’onde, ou inférieur.", 15],
+ ["Pour la lumière, à partir de quelle taille d’obstacle le phénomène de diffraction apparaît-il ?", "Dès que l’obstacle a une taille équivalente à une centaine de longueurs d’onde.", 15],
+ ["Comment appelle-t-on une onde dont les fronts d’onde sont des plans (des lignes vues du dessus) ?", "Une onde plane.", 16],
+ ["Donner l’approximation des petits angles pour sin($x$) et tan($x$) quand $x$ est proche de 0.", "sin($x$) ≈ tan($x$) ≈ $x$", 16],
+ ["Dans quelle unité les angles doivent-ils être exprimés pour utiliser l’approximation des petits angles ?", "En radian.", 16],
+ ["Une onde plane de longueur d’onde λ éclaire une ouverture rectangulaire. Que repère l’angle θ ?", "La demi-ouverture angulaire de la tache centrale de diffraction.", 16],
+ ["Une onde plane de longueur d’onde λ éclaire une ouverture rectangulaire de dimension $a$. Donner, dans l’approximation des petits angles, la demi-ouverture angulaire θ de la tache centrale de diffraction en fonction de λ et de $a$.", "θ = λ / $a$", 16],
+ ["Une onde plane de longueur d’onde λ éclaire une ouverture rectangulaire de dimension $a$ ; l’écran est à la distance $D$ de l’ouverture. Donner la dimension $d$ de la tache centrale de diffraction en fonction de λ, $D$ et $a$.", "$d$ = 2 · λ · $D$ / $a$", 16],
+ ["Que se passe-t-il quand deux ondes se croisent ?", "Elles ne se perturbent pas : leurs amplitudes s’additionnent dans la zone où elles se rencontrent, et les ondes continuent de se propager sans modification.", 17],
+ ["Comment appelle-t-on l’écart entre deux états de vibration identiques (par exemple deux maxima) de deux ondes périodiques de même fréquence ?", "Le déphasage φ.", 17],
+ ["Comment dit-on que deux ondes de même fréquence sont dans l’état où les maxima de la première correspondent aux maxima de la seconde ?", "Elles sont en phase.", 17],
+ ["Comment dit-on que deux ondes de même fréquence sont dans l’état où les maxima de la première correspondent aux minima de la seconde ?", "Elles sont en opposition de phase.", 17],
+ ["Dans une cuve à onde, les ondes issues de deux sources s’annulent dans certaines zones de la surface de l’eau. Comment appelle-t-on cette interférence ?", "Une interférence destructive.", 18],
+ ["Dans une cuve à onde, les ondes issues de deux sources s’additionnent dans certaines zones de la surface de l’eau et l’amplitude y est maximale. Comment appelle-t-on cette interférence ?", "Une interférence constructive.", 18],
+ ["De quoi le phénomène d’interférences est-il caractéristique ?", "Des ondes.", 18],
+ ["Quelle propriété des zones de superposition (destructive ou constructive) de deux ondes distingue une interférence d’une simple superposition ?", "Ces zones sont stationnaires (fixes) dans le temps et dans l’espace.", 18],
+ ["Comment appelle-t-on deux sources d’onde dont les ondes peuvent interférer ?", "Des sources cohérentes.", 18],
+ ["Quelles conditions deux sources d’onde doivent-elles remplir pour être cohérentes ?", "Elles émettent des ondes de même nature et de même fréquence, et le déphasage entre les deux ondes est constant.", 18],
+ ["Donner un exemple de deux ondes de natures différentes qui ne pourraient pas interférer.", "Un son et de la lumière.", "18 et 33"],
+ ["Donner un exemple de deux ondes de fréquences différentes qui ne pourraient pas interférer.", "Deux sons de notes différentes.", "18 et 33"],
+ ["Comment Thomas Young (1801) obtient-il deux sources cohérentes de lumière pour observer des interférences d’ondes lumineuses ?", "Il divise le front d’onde d’une onde de lumière en deux à l’aide d’un obstacle percé de deux ouvertures.", 19],
+ ["Dans l’expérience de Young, on obtient sur l’écran une série de taches lumineuses de même largeur : l’éclairement n’est pas uniforme. Que prouve ce résultat ?", "Que les sources sont cohérentes, c’est-à-dire qu’elles interfèrent.", 19],
+ ["Dans l’expérience de Young, que verrait-on sur l’écran si les deux sources n’étaient pas cohérentes ?", "Les ondes ne pourraient pas interférer : on obtiendrait un éclairement uniforme, sans alternance de taches lumineuses et de zones sombres.", "19 et 33"],
+ ["Comment appelle-t-on la différence entre les longueurs des chemins pris par les deux rayons de lumière $S$<sub>1</sub>$M$ et $S$<sub>2</sub>$M$ qui interfèrent en un point $M$ ?", "La différence de marche δ en $M$.", 19],
+ ["Donner la différence de marche δ en un point $M$ en fonction des longueurs $S$<sub>1</sub>$M$ et $S$<sub>2</sub>$M$ des chemins pris par les deux rayons de lumière qui interfèrent en $M$.", "δ = $S$<sub>1</sub>$M$ − $S$<sub>2</sub>$M$", 19],
+ ["Dans l’expérience de Young, les deux sources secondaires $S$<sub>1</sub> et $S$<sub>2</sub> sont séparées de la distance $a$ et l’écran est à la distance $D$ de l’obstacle. Donner la différence de marche δ en un point $M$ situé à la distance $x$ du centre de l’écran en fonction de $a$, $x$ et $D$.", "δ = $a$ · $x$ / $D$", 19],
+ ["Donner la condition sur la différence de marche δ pour qu’il y ait interférence constructive en un point $M$, en fonction de la longueur d’onde λ et d’un entier relatif $k$.", "δ = $k$ · λ, avec $k$ ∈ ℤ : les deux ondes issues des sources secondaires $S$<sub>1</sub> et $S$<sub>2</sub> sont en phase en $M$.", 19],
+ ["Donner la condition sur la différence de marche δ pour qu’il y ait interférence destructive en un point $M$, en fonction de la longueur d’onde λ et d’un entier relatif $k$.", "δ = (2 · $k$ + 1) · λ / 2, avec $k$ ∈ ℤ : les deux ondes sont en opposition de phase en $M$.", 19],
+ ["Dans l’expérience de Young, quel est l’état d’interférence au centre de l’écran et quelle est la différence de marche en ce point ?", "Interférence constructive (frange brillante centrale) : δ = 0 = 0 · λ, soit $k$ = 0.", "19 et 33"],
+ ["Comment appelle-t-on la distance minimale entre des lieux de l’écran de même état d’interférence (par exemple entre les centres des franges brillantes) ?", "L’interfrange $i$.", 20],
+ ["En lumière monochromatique de longueur d’onde λ, les deux sources cohérentes sont séparées de la distance $a$ et l’écran est à la distance $D$ des sources, grande devant $a$. Donner l’interfrange $i$ en fonction de λ, $D$ et $a$.", "$i$ = λ · $D$ / $a$", 20],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Ondes, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>
