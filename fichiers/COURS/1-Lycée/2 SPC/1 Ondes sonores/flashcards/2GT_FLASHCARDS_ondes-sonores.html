@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ondes sonores – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Ondes sonores – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Émission et propagation d’un signal sonore (p. 5) ; II – Signal sonore périodique (p. 7-8) ; III – Perception du son (p. 9-11) ===== */
+ ["Que doit faire une source sonore, telle qu’un instrument de musique, pour produire un son ?", "Se mettre à vibrer, la vibration étant transmise à un milieu matériel (comme l’air).", 5],
+ ["Comment appelle-t-on un milieu constitué d’atomes, comme l’air, dans lequel se transmet la vibration d’une source sonore ?", "Un milieu matériel.", 5],
+ ["À quoi sert la caisse de résonance dont est équipée la plupart des instruments de musique ?", "À amplifier la vibration de la source.", 5],
+ ["Quel autre nom donne-t-on à la vitesse du son ?", "La célérité du son.", 5],
+ ["Que désigne la vitesse du son, ou célérité du son ?", "La vitesse de propagation des vibrations dans le milieu de propagation.", 5],
+ ["Quelle est la valeur approchée de la vitesse du son dans l’air à 15 °C au niveau de la mer ?", "Environ 340 m·s⁻¹.", 5],
+ ["Dans l’expérience de la cloche à vide, le son devient moins audible quand on fait le vide sous la cloche. Expliquer pourquoi.", "Le son a besoin d’un milieu matériel pour se propager : en retirant l’air de la cloche, on supprime le milieu de propagation.", "5 et 17"],
+ ["Du son dans l’air à 15 °C (340 m·s⁻¹) ou d’une formule 1 lancée à vitesse maximale (340 km·h⁻¹), lequel va le plus vite ?", "Le son : 340 m·s⁻¹ ≈ 1 220 km·h⁻¹, soit environ 3,6 fois plus vite que la formule 1.", "5 et 17"],
+ ["Comment qualifie-t-on un son dont la représentation graphique temporelle fait apparaître un motif qui se reproduit identique à lui-même au cours du temps ?", "Un signal sonore périodique.", 7],
+ ["Dans un signal sonore périodique, comment s’appelle la durée du motif qui se reproduit identique à lui-même, et avec quelle lettre la note-t-on ?", "La période, notée $T$.", 7],
+ ["Comment s’appelle le nombre de fois que la source d’un son vibre par seconde, et avec quelle lettre le note-t-on ?", "La fréquence, notée $f$.", 7],
+ ["Donner la fréquence $f$ d’un son en fonction de sa période $T$.", "$f$ = 1/$T$", 7],
+ ["Dans le système international, quelle est l’unité de la fréquence $f$ d’un son ?", "Le hertz (symbole Hz), ou s⁻¹.", 7],
+ ["Un haut-parleur vibre 500 fois par seconde. Quelle est la fréquence du son produit par le haut-parleur ?", "$f$ = 500 Hz.", "7 et 17"],
+ ["Comment s’appelle le maximum d’intensité sonore que la source d’un son est capable de produire, et avec quelle notation l’écrit-on ?", "L’amplitude du son, notée $I$<sub>max</sub>.", 8],
+ ["Entre quelles valeurs de fréquence les sons sont-ils audibles pour l’homme ?", "Entre 20 Hz et 20 kHz.", 9],
+ ["Comment appelle-t-on les sons de fréquence inférieure à 20 Hz ?", "Des infrasons (inaudibles pour l’homme).", 9],
+ ["Comment appelle-t-on les sons de fréquence supérieure à 20 kHz ?", "Des ultrasons (inaudibles pour l’homme).", 9],
+ ["Un son a une fréquence de 30 kHz. Est-il audible pour l’homme ? Comment appelle-t-on ce type de son ?", "Non : sa fréquence est supérieure à 20 kHz, c’est un ultrason.", 9],
+ ["Un son a une fréquence de 8 Hz. Est-il audible pour l’homme ? Comment appelle-t-on ce type de son ?", "Non : sa fréquence est inférieure à 20 Hz, c’est un infrason.", 9],
+ ["En musique, quelle grandeur compare-t-on quand on compare la hauteur de deux notes ?", "Leur fréquence.", 9],
+ ["En musique, quel adjectif qualifie une note de plus en plus haute (de fréquence de plus en plus élevée) ?", "Aiguë.", 9],
+ ["En musique, quel adjectif qualifie une note de plus en plus basse (de fréquence de plus en plus faible) ?", "Grave.", 9],
+ ["Le Sol<sub>3</sub> a une fréquence de 196 Hz et le La<sub>3</sub> une fréquence de 220 Hz. Lequel de ces deux sons est le plus aigu ?", "Le La<sub>3</sub> : 220 Hz > 196 Hz, donc le La<sub>3</sub> est plus aigu que le Sol<sub>3</sub>.", "9 et 17"],
+ ["Comment s’appelle la grandeur, notée $L$ et exprimée en décibel (dB), à laquelle l’amplitude d’un son est reliée mathématiquement ?", "Le niveau d’intensité sonore.", 9],
+ ["À partir de quelle valeur démarre l’échelle des niveaux d’intensité sonore en décibel, et à quel son correspond cette valeur ?", "Elle démarre à 0 dB, qui correspond à un son inaudible.", 9],
+ ["Au-delà de quel niveau d’intensité sonore le son devient-il nocif ?", "Au-delà de 85 dB.", 9],
+ ["Deux instruments jouent la même note mais ne sont pas perçus de la même façon. Comment dit-on que leurs sons sont différents ?", "Ils ont des timbres différents.", 10],
+ ["Deux sons ont des timbres différents. Que peut-on dire de leurs motifs sur leur représentation temporelle ?", "Les motifs des deux sons sont différents.", 10],
+ ["Sur la représentation temporelle d’un son, quelle grandeur est reliée à la hauteur du son perçu ?", "La période.", 10],
+ ["Sur la représentation temporelle d’un son, quelle grandeur est reliée au niveau d’intensité sonore perçu, c’est-à-dire au volume sonore ?", "L’amplitude du son.", 10],
+ ["Sur la représentation temporelle d’un son, quelle caractéristique est reliée au timbre perçu ?", "La forme du motif.", 10],
+ ["Un son A a une amplitude plus grande qu’un son B, les deux sons ayant la même période. Le son A est-il plus aigu que le son B ?", "Non : l’amplitude est reliée au volume sonore et la hauteur à la période. À période égale, les deux sons ont la même hauteur, le son A est seulement perçu plus fort. Il ne faut pas confondre amplitude et hauteur.", 10],
+ ["Deux sons ont la même période, mais leurs motifs ont des formes différentes. Ont-ils la même hauteur ?", "Oui : même période, donc même hauteur.", "10 et 17"],
+ ["Deux sons ont la même période, mais leurs motifs ont des formes différentes. Ont-ils le même timbre ?", "Non : les motifs ont des formes différentes, donc les timbres sont différents.", "10 et 17"],
+ ["Deux sons ont la même amplitude. Seront-ils perçus avec le même volume sonore ?", "Oui : même amplitude, donc même volume sonore.", "11 et 17"],
+ ["Un son 1 a une période de 3,1 ms et un son 2 une période de 6,3 ms. Les deux sons sont-ils perçus avec la même hauteur ? Si non, lequel est le plus aigu ?", "Non : les périodes sont différentes, donc les hauteurs aussi. Le son 1, de plus courte période (donc de plus grande fréquence), est le plus aigu.", "11 et 17"],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Ondes sonores, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>

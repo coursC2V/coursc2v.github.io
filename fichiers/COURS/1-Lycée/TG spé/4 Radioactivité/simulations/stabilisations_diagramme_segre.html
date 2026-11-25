@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vers la vallée de stabilité</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #ffffff;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1; --accent: #4a9eff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; min-height: 100vh; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1400px; margin: 0 auto; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .wrap { position: relative; }
+  canvas { display: block; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--plot); cursor: crosshair; touch-action: manipulation; }
+  #info { position: absolute; pointer-events: none; background: rgba(15,17,21,0.92); color: var(--text); font-size: 12px; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--border); display: none; white-space: nowrap; }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .sq { width: 11px; height: 11px; border: 1px solid #000; display: inline-block; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 10px; font-size: 14px; width: 170px; }
+  button { background: #12141a; color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.primary { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .err { font-size: 13px; color: #f87171; min-height: 1em; }
+  .depart { font-size: 15px; }
+  .depart .nom { color: var(--muted); font-size: 13px; }
+  ol#etapes { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  ol#etapes li { background: #12141a; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  ol#etapes li.cur { border-color: var(--accent); }
+  ol#etapes li.fin { border-color: #EA3323; }
+  .num { color: var(--muted); font-size: 12px; min-width: 18px; }
+  .mode { font-size: 12px; color: var(--muted); }
+  .eq { font-size: 16px; white-space: nowrap; }
+  .nu { display: inline-flex; align-items: center; vertical-align: middle; }
+  .nu .az { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 0.62em; line-height: 1.05; margin-right: 1px; }
+  label.chk { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .compte { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Diagramme (N, Z) : désintégrations successives d'un noyau jusqu'à la vallée de stabilité</h1>
+
+<div class="layout">
+  <div class="col">
+    <div class="wrap">
+      <canvas id="diag"></canvas>
+      <div id="info"></div>
+    </div>
+    <div class="legende" id="legende"></div>
+  </div>
+  <div class="col">
+    <div class="panel">
+      <div class="row">
+        <input type="text" id="saisie" placeholder="ex. U-238, C-14" autocomplete="off">
+        <button class="primary" id="btnChoisir">Choisir</button>
+      </div>
+      <p class="note">Cliquer sur une case du diagramme, ou écrire le symbole et le nombre de masse du noyau.</p>
+      <div class="err" id="err"></div>
+      <div class="depart" id="depart"></div>
+      <div class="row">
+        <button id="btnRejouer" disabled>Rejouer</button>
+        <button id="btnPause" disabled>Pause</button>
+        <button id="btnPas" disabled>Étape suivante</button>
+        <label class="chk"><input type="checkbox" id="zoom" checked> zoom sur la chaîne</label>
+      </div>
+      <div class="compte" id="compte"></div>
+      <ol id="etapes"></ol>
+    </div>
+    <p class="note">Données : NUBASE2020 (F. G. Kondev et al., Chin. Phys. C 45, 030001, 2021), comme le diagramme de Segré du cours ; pour chaque noyau, seul le mode de désintégration le plus intense est retenu, la capture électronique étant regroupée avec β⁺.</p>
+  </div>
+</div>
+
+<script>
+const BRUT = {"cbm":"1,0 2,1 4,2 6,2 5,3 6,3 8,3 6,4 7,4 8,4 10,4 7,5 8,5 9,5 10,5 12,5 14,5 8,6 9,6 10,6 11,6 12,6 13,6 14,6 16,6 9,7 10,7 11,7 12,7 13,7 14,7 15,7 16,7 11,8 12,8 13,8 14,8 15,8 16,8 11,9 12,9 13,9 14,9 15,9 16,9 17,9 18,9 20,9 13,10 14,10 15,10 16,10 17,10 18,10 19,10 20,10 21,10 22,10 13,11 14,11 15,11 16,11 17,11 18,11 19,11 20,11 21,11 22,11 23,11 24,11 15,12 16,12 17,12 18,12 19,12 20,12 21,12 22,12 23,12 24,12 25,12 15,13 16,13 17,13 18,13 19,13 20,13 21,13 22,13 23,13 24,13 25,13 26,13 17,14 18,14 19,14 20,14 21,14 22,14 23,14 24,14 25,14 26,14 27,14 28,14 17,15 18,15 19,15 20,15 21,15 22,15 23,15 24,15 25,15 26,15 27,15 28,15 29,15 19,16 21,16 22,16 23,16 24,16 25,16 26,16 27,16 28,16 29,16 30,16 19,17 21,17 22,17 23,17 24,17 25,17 26,17 27,17 28,17 29,17 30,17 21,18 23,18 24,18 25,18 26,18 27,18 28,18 29,18 30,18 31,18 32,18 21,19 23,19 24,19 25,19 26,19 27,19 28,19 29,19 30,19 31,19 32,19 33,19 34,19 35,19 25,20 27,20 28,20 29,20 30,20 31,20 32,20 33,20 34,20 35,20 36,20 25,21 26,21 27,21 28,21 29,21 30,21 31,21 32,21 33,21 34,21 35,21 36,21 37,21 29,22 30,22 31,22 32,22 33,22 34,22 35,22 36,22 37,22 38,22 39,22 29,23 30,23 31,23 32,23 33,23 34,23 35,23 36,23 37,23 38,23 39,23 40,23 41,23 31,24 32,24 33,24 34,24 35,24 36,24 37,24 38,24 39,24 40,24 41,24 42,24 31,25 32,25 33,25 34,25 35,25 36,25 37,25 38,25 39,25 40,25 41,25 42,25 43,25 44,25 45,25 33,26 34,26 35,26 36,26 37,26 38,26 39,26 40,26 41,26 42,26 43,26 44,26 45,26 46,26 47,26 48,26 33,27 34,27 35,27 36,27 37,27 38,27 39,27 40,27 41,27 42,27 43,27 44,27 45,27 46,27 47,27 48,27 49,27 50,27 35,28 37,28 38,28 39,28 40,28 41,28 42,28 43,28 44,28 45,28 46,28 47,28 48,28 49,28 50,28 51,28 52,28 37,29 38,29 39,29 40,29 41,29 42,29 43,29 44,29 45,29 46,29 47,29 48,29 49,29 50,29 51,29 52,29 53,29 39,30 41,30 42,30 43,30 44,30 45,30 46,30 47,30 48,30 49,30 50,30 51,30 52,30 53,30 54,30 39,31 41,31 42,31 43,31 44,31 45,31 46,31 47,31 48,31 49,31 50,31 51,31 52,31 53,31 54,31 55,31 56,31 43,32 44,32 45,32 46,32 47,32 48,32 49,32 50,32 51,32 52,32 53,32 54,32 55,32 56,32 43,33 44,33 45,33 46,33 47,33 48,33 49,33 50,33 51,33 52,33 53,33 54,33 55,33 45,34 47,34 48,34 49,34 50,34 51,34 52,34 53,34 54,34 55,34 56,34 57,34 45,35 47,35 48,35 49,35 50,35 51,35 52,35 53,35 54,35 55,35 56,35 57,35 58,35 59,35 49,36 51,36 52,36 53,36 54,36 55,36 56,36 57,36 58,36 59,36 60,36 61,36 62,36 63,36 64,36 49,37 50,37 51,37 52,37 53,37 54,37 55,37 56,37 57,37 58,37 59,37 60,37 61,37 62,37 63,37 64,37 65,37 66,37 51,38 52,38 53,38 54,38 55,38 56,38 57,38 58,38 59,38 60,38 61,38 62,38 63,38 64,38 65,38 66,38 67,38 68,38 51,39 52,39 53,39 54,39 55,39 56,39 57,39 58,39 59,39 60,39 61,39 62,39 63,39 64,39 65,39 66,39 67,39 68,39 69,39 70,39 53,40 55,40 56,40 57,40 58,40 59,40 60,40 61,40 62,40 63,40 64,40 65,40 66,40 67,40 68,40 69,40 70,40 71,40 72,40 53,41 54,41 55,41 56,41 57,41 58,41 59,41 60,41 61,41 62,41 63,41 64,41 65,41 66,41 67,41 68,41 69,41 70,41 71,41 72,41 73,41 74,41 57,42 58,42 59,42 60,42 61,42 62,42 63,42 64,42 65,42 66,42 67,42 68,42 69,42 70,42 71,42 72,42 73,42 74,42 75,42 76,42 55,43 56,43 57,43 58,43 59,43 60,43 61,43 62,43 63,43 64,43 65,43 66,43 67,43 68,43 69,43 70,43 71,43 72,43 73,43 74,43 75,43 76,43 77,43 78,43 59,44 61,44 62,44 63,44 64,44 65,44 66,44 67,44 68,44 69,44 70,44 71,44 72,44 73,44 74,44 75,44 76,44 77,44 78,44 79,44 80,44 59,45 60,45 61,45 62,45 63,45 64,45 65,45 66,45 67,45 68,45 69,45 70,45 71,45 72,45 73,45 74,45 75,45 76,45 77,45 78,45 79,45 80,45 81,45 82,45 61,46 63,46 65,46 66,46 67,46 68,46 69,46 70,46 71,46 72,46 73,46 74,46 75,46 76,46 77,46 78,46 79,46 80,46 81,46 82,46 83,46 61,47 63,47 64,47 65,47 66,47 67,47 68,47 69,47 70,47 71,47 72,47 73,47 74,47 75,47 76,47 77,47 78,47 79,47 80,47 81,47 82,47 83,47 84,47 85,47 65,48 67,48 68,48 69,48 70,48 71,48 72,48 73,48 74,48 75,48 76,48 77,48 78,48 79,48 80,48 81,48 82,48 83,48 84,48 85,48 86,48 65,49 66,49 67,49 68,49 69,49 70,49 71,49 72,49 73,49 74,49 75,49 76,49 77,49 78,49 79,49 80,49 81,49 82,49 83,49 84,49 85,49 86,49 87,49 88,49 71,50 73,50 75,50 76,50 77,50 78,50 79,50 80,50 81,50 82,50 83,50 84,50 85,50 86,50 87,50 88,50 89,50 71,51 73,51 74,51 75,51 76,51 77,51 78,51 79,51 80,51 81,51 82,51 83,51 84,51 85,51 86,51 87,51 88,51 89,51 90,51 91,51 75,52 76,52 77,52 78,52 79,52 80,52 81,52 82,52 83,52 84,52 85,52 86,52 87,52 88,52 89,52 90,52 91,52 92,52 75,53 76,53 77,53 78,53 79,53 80,53 81,53 82,53 83,53 84,53 85,53 86,53 87,53 88,53 89,53 90,53 91,53 92,53 93,53 79,54 81,54 82,54 83,54 84,54 85,54 86,54 87,54 88,54 89,54 90,54 91,54 92,54 93,54 94,54 79,55 80,55 81,55 82,55 83,55 84,55 85,55 86,55 87,55 88,55 89,55 90,55 91,55 92,55 93,55 94,55 95,55 96,55 83,56 84,56 85,56 86,56 87,56 88,56 89,56 90,56 91,56 92,56 93,56 94,56 95,56 96,56 97,56 98,56 83,57 84,57 85,57 86,57 87,57 88,57 89,57 90,57 91,57 92,57 93,57 94,57 95,57 96,57 97,57 98,57 99,57 83,58 85,58 86,58 87,58 88,58 89,58 90,58 91,58 92,58 93,58 94,58 95,58 96,58 97,58 98,58 99,58 100,58 83,59 84,59 85,59 86,59 87,59 88,59 89,59 90,59 91,59 92,59 93,59 94,59 95,59 96,59 97,59 98,59 99,59 100,59 101,59 87,60 89,60 90,60 91,60 92,60 93,60 94,60 95,60 96,60 97,60 98,60 99,60 100,60 101,60 102,60 86,61 87,61 88,61 89,61 90,61 91,61 92,61 93,61 94,61 95,61 96,61 97,61 98,61 99,61 100,61 101,61 102,61 89,62 91,62 93,62 94,62 95,62 96,62 97,62 98,62 99,62 100,62 101,62 102,62 103,62 104,62 91,63 92,63 93,63 94,63 95,63 96,63 97,63 98,63 99,63 100,63 101,63 102,63 103,63 104,63 105,63 95,64 97,64 98,64 99,64 100,64 101,64 102,64 103,64 104,64 105,64 106,64 95,65 96,65 97,65 98,65 99,65 100,65 101,65 102,65 103,65 104,65 105,65 106,65 107,65 99,66 100,66 101,66 102,66 103,66 104,66 105,66 106,66 107,66 99,67 100,67 101,67 102,67 103,67 104,67 105,67 106,67 107,67 108,67 101,68 103,68 104,68 105,68 106,68 107,68 101,69 102,69 103,69 104,69 105,69 106,69 107,69 108,69 105,70 107,70 108,70 109,70 110,70 105,71 106,71 107,71 108,71 109,71 110,71 111,71 112,71 113,71 109,72 110,72 111,72 112,72 113,72 114,72 109,73 110,73 111,73 112,73 113,73 114,73 115,73 117,73 119,73 111,74 113,74 114,74 115,74 116,74 111,75 112,75 113,75 114,75 115,75 116,75 117,75 119,75 120,75 121,75 115,76 117,76 118,76 119,76 120,76 121,76 122,76 123,76 124,76 115,77 117,77 118,77 119,77 120,77 121,77 122,77 123,77 124,77 125,77 119,78 121,78 122,78 123,78 124,78 125,78 126,78 119,79 120,79 121,79 122,79 123,79 124,79 125,79 126,79 127,79 123,80 125,80 126,80 127,80 128,80 129,80 130,80 131,80 123,81 125,81 126,81 127,81 128,81 129,81 130,81 131,81 132,81 133,81 134,81 135,81 127,82 128,82 129,82 130,82 131,82 132,82 133,82 134,82 135,82 136,82 127,83 129,83 130,83 131,83 132,83 133,83 134,83 135,83 136,83 137,83 135,84 137,84 138,84 135,85 136,85 137,85 138,85 139,85 135,86 137,86 138,86 139,86 140,86 141,86 142,86 143,86 135,87 136,87 137,87 138,87 139,87 140,87 141,87 142,87 143,87 144,87 145,87 146,87 137,88 139,88 140,88 141,88 142,88 143,88 144,88 145,88 146,88 137,89 138,89 139,89 140,89 141,89 142,89 143,89 144,89 145,89 146,89 147,89 141,90 143,90 144,90 145,90 146,90 147,90 148,90 141,91 142,91 143,91 144,91 145,91 146,91 147,91 148,91 145,92 147,92 148,92 150,92 145,93 146,93 147,93 148,93 149,93 150,93 151,93 147,94 149,94 151,94 152,94 153,94 147,95 149,95 150,95 151,95 152,95 153,96 155,96 152,97 153,97 154,97 155,97 155,98 157,98 156,99 157,99 158,99","cbp":"3,4 3,5 3,6 4,6 5,6 5,7 6,7 5,8 6,8 7,8 8,9 9,9 7,10 8,10 9,10 9,11 10,11 11,11 8,12 9,12 10,12 11,12 9,13 10,13 11,13 12,13 13,13 8,14 9,14 10,14 11,14 12,14 13,14 11,15 12,15 13,15 14,15 15,15 11,16 12,16 13,16 14,16 15,16 14,17 15,17 16,17 17,17 13,18 14,18 15,18 16,18 17,18 19,18 16,19 17,19 18,19 19,19 15,20 16,20 17,20 18,20 19,20 21,20 19,21 20,21 21,21 22,21 23,21 17,22 18,22 19,22 20,22 21,22 22,22 23,22 20,23 21,23 22,23 23,23 24,23 25,23 26,23 27,23 18,24 19,24 20,24 21,24 22,24 23,24 24,24 25,24 27,24 21,25 22,25 23,25 24,25 25,25 26,25 27,25 28,25 29,25 20,26 21,26 22,26 23,26 24,26 25,26 26,26 27,26 29,26 23,27 24,27 25,27 26,27 27,27 28,27 29,27 30,27 31,27 21,28 22,28 23,28 24,28 25,28 26,28 27,28 28,28 29,28 31,28 26,29 27,29 28,29 29,29 30,29 31,29 32,29 33,29 35,29 25,30 26,30 27,30 28,30 29,30 30,30 31,30 32,30 33,30 35,30 29,31 30,31 31,31 32,31 33,31 34,31 35,31 36,31 37,31 27,32 28,32 29,32 30,32 31,32 32,32 33,32 34,32 35,32 36,32 37,32 39,32 31,33 32,33 33,33 34,33 35,33 36,33 37,33 38,33 39,33 40,33 41,33 29,34 30,34 31,34 32,34 33,34 34,34 35,34 36,34 37,34 38,34 39,34 41,34 35,35 36,35 37,35 38,35 39,35 40,35 41,35 42,35 43,35 32,36 33,36 34,36 35,36 36,36 37,36 38,36 39,36 40,36 41,36 43,36 45,36 36,37 37,37 38,37 39,37 40,37 41,37 42,37 43,37 44,37 45,37 46,37 47,37 35,38 36,38 37,38 38,38 39,38 40,38 41,38 42,38 43,38 44,38 45,38 47,38 37,39 38,39 39,39 40,39 41,39 42,39 43,39 44,39 45,39 46,39 47,39 48,39 49,39 39,40 40,40 41,40 42,40 43,40 44,40 45,40 46,40 47,40 48,40 49,40 41,41 42,41 43,41 44,41 45,41 46,41 47,41 48,41 49,41 50,41 51,41 41,42 42,42 43,42 44,42 45,42 46,42 47,42 48,42 49,42 51,42 43,43 44,43 45,43 46,43 47,43 48,43 49,43 50,43 51,43 52,43 53,43 54,43 44,44 45,44 46,44 47,44 48,44 49,44 50,44 51,44 53,44 45,45 46,45 47,45 48,45 49,45 50,45 51,45 52,45 53,45 54,45 55,45 56,45 57,45 45,46 46,46 47,46 48,46 49,46 50,46 51,46 52,46 53,46 54,46 55,46 57,46 47,47 48,47 49,47 50,47 51,47 52,47 53,47 54,47 55,47 56,47 57,47 58,47 59,47 47,48 48,48 49,48 50,48 51,48 52,48 53,48 54,48 55,48 56,48 57,48 59,48 61,48 48,49 49,49 50,49 51,49 52,49 53,49 54,49 55,49 56,49 57,49 58,49 59,49 60,49 61,49 62,49 63,49 49,50 50,50 51,50 52,50 53,50 54,50 55,50 56,50 57,50 58,50 59,50 60,50 61,50 63,50 53,51 54,51 55,51 56,51 57,51 58,51 59,51 60,51 61,51 62,51 63,51 64,51 65,51 66,51 67,51 68,51 69,51 56,52 57,52 58,52 59,52 60,52 61,52 62,52 63,52 64,52 65,52 66,52 67,52 69,52 57,53 58,53 59,53 60,53 61,53 62,53 63,53 64,53 65,53 66,53 67,53 68,53 69,53 70,53 71,53 72,53 73,53 57,54 58,54 59,54 60,54 61,54 62,54 63,54 64,54 65,54 66,54 67,54 68,54 69,54 71,54 73,54 59,55 60,55 61,55 62,55 63,55 64,55 65,55 66,55 67,55 68,55 69,55 70,55 71,55 72,55 73,55 74,55 75,55 76,55 77,55 58,56 59,56 60,56 61,56 62,56 63,56 64,56 65,56 66,56 67,56 68,56 69,56 70,56 71,56 72,56 73,56 75,56 77,56 63,57 64,57 65,57 66,57 67,57 68,57 69,57 70,57 71,57 72,57 73,57 74,57 75,57 76,57 77,57 78,57 79,57 80,57 81,57 63,58 65,58 66,58 67,58 68,58 69,58 70,58 71,58 72,58 73,58 74,58 75,58 76,58 77,58 79,58 81,58 65,59 66,59 67,59 68,59 69,59 70,59 71,59 72,59 73,59 74,59 75,59 76,59 77,59 78,59 79,59 80,59 81,59 65,60 67,60 69,60 70,60 71,60 72,60 73,60 74,60 75,60 76,60 77,60 78,60 79,60 80,60 81,60 67,61 68,61 69,61 70,61 71,61 72,61 73,61 74,61 75,61 77,61 78,61 79,61 80,61 81,61 82,61 83,61 84,61 85,61 67,62 69,62 70,62 71,62 72,62 73,62 74,62 75,62 76,62 77,62 78,62 79,62 80,62 81,62 83,62 71,63 72,63 73,63 74,63 76,63 77,63 78,63 79,63 80,63 81,63 82,63 83,63 84,63 85,63 86,63 87,63 89,63 71,64 73,64 74,64 75,64 76,64 77,64 78,64 79,64 80,64 81,64 82,64 83,64 85,64 87,64 89,64 74,65 75,65 76,65 77,65 78,65 79,65 80,65 81,65 82,65 83,65 84,65 85,65 86,65 87,65 88,65 89,65 90,65 91,65 92,65 93,65 73,66 75,66 76,66 77,66 78,66 79,66 80,66 81,66 82,66 83,66 84,66 85,66 86,66 87,66 89,66 91,66 93,66 75,67 77,67 78,67 79,67 80,67 81,67 82,67 83,67 84,67 85,67 86,67 87,67 88,67 89,67 90,67 91,67 92,67 93,67 94,67 95,67 96,67 97,67 77,68 78,68 79,68 80,68 81,68 82,68 83,68 86,68 87,68 88,68 89,68 90,68 91,68 92,68 93,68 95,68 97,68 78,69 79,69 80,69 82,69 83,69 86,69 87,69 88,69 89,69 90,69 91,69 92,69 93,69 94,69 95,69 96,69 97,69 98,69 99,69 79,70 81,70 82,70 83,70 86,70 87,70 88,70 89,70 90,70 91,70 92,70 93,70 94,70 95,70 96,70 97,70 99,70 81,71 86,71 87,71 88,71 89,71 90,71 91,71 92,71 93,71 94,71 95,71 96,71 97,71 98,71 99,71 100,71 101,71 102,71 103,71 82,72 83,72 86,72 87,72 88,72 89,72 90,72 91,72 92,72 93,72 94,72 95,72 96,72 97,72 98,72 99,72 100,72 101,72 103,72 86,73 87,73 89,73 90,73 91,73 92,73 93,73 94,73 95,73 96,73 97,73 98,73 99,73 100,73 101,73 102,73 103,73 104,73 105,73 106,73 107,73 83,74 90,74 91,74 92,74 93,74 94,74 95,74 96,74 97,74 98,74 99,74 100,74 101,74 102,74 103,74 104,74 105,74 107,74 90,75 91,75 93,75 96,75 97,75 98,75 99,75 100,75 101,75 102,75 103,75 104,75 105,75 106,75 107,75 108,75 109,75 92,76 93,76 94,76 96,76 97,76 98,76 99,76 100,76 101,76 102,76 103,76 104,76 105,76 106,76 107,76 109,76 95,77 96,77 97,77 98,77 99,77 100,77 101,77 102,77 103,77 104,77 105,77 106,77 107,77 108,77 109,77 110,77 111,77 112,77 113,77 99,78 100,78 101,78 102,78 103,78 104,78 105,78 106,78 107,78 108,78 109,78 110,78 111,78 113,78 115,78 98,79 99,79 100,79 101,79 102,79 103,79 104,79 105,79 106,79 107,79 108,79 109,79 110,79 111,79 112,79 113,79 114,79 115,79 116,79 117,79 100,80 101,80 102,80 103,80 104,80 105,80 106,80 107,80 108,80 109,80 110,80 111,80 112,80 113,80 114,80 115,80 117,80 99,81 101,81 102,81 103,81 104,81 105,81 106,81 107,81 108,81 109,81 111,81 112,81 113,81 114,81 115,81 116,81 117,81 118,81 119,81 120,81 121,81 103,82 105,82 106,82 107,82 108,82 109,82 110,82 112,82 113,82 114,82 115,82 116,82 117,82 118,82 119,82 120,82 121,82 123,82 109,83 110,83 111,83 112,83 113,83 114,83 115,83 116,83 117,83 118,83 119,83 120,83 121,83 122,83 123,83 124,83 125,83 115,84 116,84 117,84 118,84 119,84 120,84 121,84 122,84 123,84 117,85 118,85 119,85 120,85 121,85 122,85 123,85 124,85 125,85 126,85 119,86 121,86 123,86 125,86 125,87 135,89 137,91 138,91 139,91 137,92 139,92 135,93 137,93 138,93 139,93 140,93 141,93 142,93 143,93 138,94 139,94 140,94 141,94 143,94 135,95 137,95 139,95 140,95 141,95 142,95 143,95 144,95 145,95 137,96 138,96 140,96 143,96 145,96 139,97 141,97 143,97 144,97 145,97 146,97 148,97 149,97 145,98 147,98 149,98 145,99 146,99 147,99 148,99 149,99 150,99 151,99 152,99 151,100 153,100 147,101 149,101 151,101 152,101 153,101 154,101 155,101 156,101 147,102 153,102 159,103","cal":"4,4 52,52 53,52 54,52 55,52 55,53 54,54 55,54 56,54 84,60 84,62 85,62 86,62 88,63 84,64 86,64 88,64 88,66 84,68 85,68 84,69 85,69 84,70 85,70 84,71 85,71 84,72 85,72 102,72 84,73 85,73 84,74 85,74 86,74 87,74 88,74 89,74 106,74 87,75 88,75 89,75 92,75 94,75 85,76 86,76 87,76 88,76 89,76 90,76 91,76 95,76 108,76 110,76 89,77 90,77 91,77 92,77 93,77 94,77 87,78 88,78 89,78 90,78 91,78 92,78 93,78 94,78 95,78 96,78 97,78 98,78 112,78 93,79 94,79 95,79 96,79 97,79 90,80 91,80 92,80 93,80 94,80 95,80 96,80 97,80 98,80 99,80 96,81 97,81 98,81 100,81 96,82 97,82 98,82 99,82 100,82 101,82 102,82 104,82 101,83 103,83 104,83 105,83 106,83 107,83 108,83 126,83 128,83 102,84 103,84 104,84 105,84 106,84 107,84 108,84 109,84 110,84 111,84 112,84 113,84 114,84 124,84 125,84 126,84 127,84 128,84 129,84 130,84 131,84 132,84 133,84 134,84 106,85 107,85 108,85 109,85 110,85 111,85 112,85 113,85 114,85 115,85 116,85 127,85 128,85 129,85 130,85 131,85 132,85 133,85 134,85 107,86 108,86 109,86 110,86 111,86 112,86 113,86 114,86 115,86 116,86 117,86 118,86 120,86 122,86 124,86 126,86 127,86 128,86 129,86 130,86 131,86 132,86 133,86 134,86 136,86 110,87 111,87 112,87 113,87 114,87 115,87 116,87 117,87 118,87 119,87 120,87 121,87 122,87 123,87 124,87 126,87 127,87 128,87 129,87 130,87 131,87 132,87 133,87 134,87 113,88 114,88 115,88 116,88 117,88 118,88 119,88 120,88 121,88 122,88 123,88 124,88 125,88 126,88 127,88 128,88 129,88 130,88 131,88 132,88 133,88 134,88 135,88 136,88 138,88 116,89 117,89 118,89 119,89 120,89 121,89 122,89 123,89 124,89 125,89 126,89 127,89 128,89 129,89 130,89 131,89 132,89 133,89 134,89 136,89 118,90 120,90 121,90 122,90 123,90 124,90 125,90 126,90 127,90 128,90 129,90 130,90 131,90 132,90 133,90 134,90 135,90 136,90 137,90 138,90 139,90 140,90 142,90 120,91 121,91 122,91 123,91 124,91 125,91 126,91 127,91 128,91 129,91 130,91 131,91 132,91 133,91 134,91 135,91 136,91 140,91 123,92 124,92 125,92 126,92 127,92 129,92 130,92 131,92 132,92 133,92 134,92 135,92 136,92 138,92 140,92 141,92 142,92 143,92 144,92 146,92 126,93 127,93 129,93 130,93 131,93 132,93 133,93 134,93 136,93 144,93 134,94 135,94 136,94 137,94 142,94 144,94 145,94 146,94 148,94 150,94 128,95 134,95 138,95 146,95 148,95 139,96 142,96 144,96 146,96 147,96 148,96 149,96 150,96 151,96 152,96 136,97 137,97 147,97 150,97 151,97 139,98 141,98 142,98 143,98 144,98 146,98 148,98 150,98 151,98 152,98 153,98 154,98 141,99 142,99 143,99 144,99 153,99 154,99 155,99 143,100 145,100 146,100 147,100 148,100 149,100 150,100 152,100 154,100 155,100 157,100 143,101 144,101 145,101 146,101 148,101 150,101 157,101 149,102 150,102 151,102 152,102 154,102 155,102 157,102 149,103 150,103 151,103 152,103 153,103 154,103 155,103 156,103 157,103 151,104 153,104 155,104 151,105 152,105 153,105 154,105 155,105 161,105 153,106 155,106 157,106 159,106 163,106 153,107 154,107 155,107 157,107 158,107 159,107 160,107 163,107 164,107 165,107 167,107 155,108 156,108 157,108 158,108 159,108 160,108 161,108 162,108 165,108 167,108 157,109 159,109 161,109 165,109 166,109 167,109 169,109 157,110 159,110 160,110 163,110 167,110 172,110 161,111 163,111 167,111 168,111 169,111 171,111 165,112 169,112 171,112 173,112 174,112 165,113 169,113 170,113 171,113 172,113 173,113 177,113 171,114 172,114 173,114 174,114 175,114 176,114 172,115 173,115 174,115 175,115 174,116 175,116 176,116 177,116 176,117 177,117 176,118 177,118","cpr":"0,3 1,3 2,3 1,4 2,4 1,5 2,5 4,5 2,6 3,7 4,7 3,8 4,8 5,9 6,9 7,9 5,10 6,10 7,11 8,11 7,12 12,17 12,18 12,19 19,26 20,28 24,30 34,35 31,36 35,37 46,47 56,53 57,55 58,55 60,57 62,59 67,63 68,63 70,65 73,67 74,67 75,69 76,69 77,69 79,71 80,71 82,71 82,73 83,73 85,75 86,75 91,79 92,79 95,81","cne":"3,1 4,1 5,1 6,1 3,2 5,2 7,2 8,2 7,3 10,3 9,4 11,4 12,4 11,5 15,5 16,5 17,8 18,8 19,9","csf":"140,98 156,98 158,98 141,100 142,100 144,100 156,100 158,100 159,100 158,101 159,101 148,102 156,102 158,102 160,102 158,103 163,103 149,104 150,104 152,104 154,104 156,104 157,104 158,104 159,104 161,104 163,104 150,105 156,105 157,105 158,105 162,105 163,105 165,105 152,106 154,106 156,106 158,106 160,106 161,106 165,106 169,108 168,109 161,110 169,110 170,110 171,110 170,111 170,112 172,112 170,114","cstable":"0,1 1,1 1,2 2,2 3,3 4,3 5,4 5,5 6,5 6,6 7,6 7,7 8,7 8,8 9,8 10,8 10,9 10,10 11,10 12,10 12,11 12,12 13,12 14,12 14,13 14,14 15,14 16,14 16,15 16,16 17,16 18,16 20,16 18,17 20,17 18,18 20,18 22,18 20,19 22,19 20,20 22,20 23,20 24,20 26,20 24,21 24,22 25,22 26,22 27,22 28,22 28,23 26,24 28,24 29,24 30,24 30,25 28,26 30,26 31,26 32,26 32,27 30,28 32,28 33,28 34,28 36,28 34,29 36,29 34,30 36,30 37,30 38,30 40,30 38,31 40,31 38,32 40,32 41,32 42,32 42,33 40,34 42,34 43,34 44,34 46,34 44,35 46,35 42,36 44,36 46,36 47,36 48,36 50,36 48,37 46,38 48,38 49,38 50,38 50,39 50,40 51,40 52,40 54,40 52,41 50,42 52,42 53,42 54,42 55,42 56,42 52,44 54,44 55,44 56,44 57,44 58,44 60,44 58,45 56,46 58,46 59,46 60,46 62,46 64,46 60,47 62,47 58,48 60,48 62,48 63,48 64,48 66,48 64,49 62,50 64,50 65,50 66,50 67,50 68,50 69,50 70,50 72,50 74,50 70,51 72,51 68,52 70,52 71,52 72,52 73,52 74,52 74,53 70,54 72,54 74,54 75,54 76,54 77,54 78,54 80,54 78,55 74,56 76,56 78,56 79,56 80,56 81,56 82,56 82,57 78,58 80,58 82,58 84,58 82,59 82,60 83,60 85,60 86,60 88,60 82,62 87,62 88,62 90,62 92,62 90,63 90,64 91,64 92,64 93,64 94,64 96,64 94,65 90,66 92,66 94,66 95,66 96,66 97,66 98,66 98,67 94,68 96,68 98,68 99,68 100,68 102,68 100,69 98,70 100,70 101,70 102,70 103,70 104,70 106,70 104,71 104,72 105,72 106,72 107,72 108,72 108,73 108,74 109,74 110,74 112,74 110,75 111,76 112,76 113,76 114,76 116,76 114,77 116,77 114,78 116,78 117,78 118,78 120,78 118,79 116,80 118,80 119,80 120,80 121,80 122,80 124,80 122,81 124,81 122,82 124,82 125,82 126,82"};
+const COUL = { s: "#EA3323", m: "#0000F5", p: "#FFFF54", a: "#377E21", P: "#F2A93B", n: "#AFF9A2", f: "#F6C2CB" };
+const NOMMODE = { s: "stable", m: "β⁻", p: "β⁺ (ou capture électronique)", a: "α", P: "émission de proton(s)", n: "émission de neutron(s)", f: "fission spontanée" };
+const CLE = { cstable: "s", cbm: "m", cbp: "p", cal: "a", cpr: "P", cne: "n", csf: "f" };
+const SYM = ["n","H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar","K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr","Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe","Cs","Ba","La","Ce","Pr","Nd","Pm","Sm","Eu","Gd","Tb","Dy","Ho","Er","Tm","Yb","Lu","Hf","Ta","W","Re","Os","Ir","Pt","Au","Hg","Tl","Pb","Bi","Po","At","Rn","Fr","Ra","Ac","Th","Pa","U","Np","Pu","Am","Cm","Bk","Cf","Es","Fm","Md","No","Lr","Rf","Db","Sg","Bh","Hs","Mt","Ds","Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"];
+const NOM = ["neutron","hydrogène","hélium","lithium","béryllium","bore","carbone","azote","oxygène","fluor","néon","sodium","magnésium","aluminium","silicium","phosphore","soufre","chlore","argon","potassium","calcium","scandium","titane","vanadium","chrome","manganèse","fer","cobalt","nickel","cuivre","zinc","gallium","germanium","arsenic","sélénium","brome","krypton","rubidium","strontium","yttrium","zirconium","niobium","molybdène","technétium","ruthénium","rhodium","palladium","argent","cadmium","indium","étain","antimoine","tellure","iode","xénon","césium","baryum","lanthane","cérium","praséodyme","néodyme","prométhium","samarium","europium","gadolinium","terbium","dysprosium","holmium","erbium","thulium","ytterbium","lutécium","hafnium","tantale","tungstène","rhénium","osmium","iridium","platine","or","mercure","thallium","plomb","bismuth","polonium","astate","radon","francium","radium","actinium","thorium","protactinium","uranium","neptunium","plutonium","américium","curium","berkélium","californium","einsteinium","fermium","mendélévium","nobélium","lawrencium","rutherfordium","dubnium","seaborgium","bohrium","hassium","meitnérium","darmstadtium","roentgenium","copernicium","nihonium","flérovium","moscovium","livermorium","tennesse","oganesson"];
+// cas où le mode le plus intense émet deux particules identiques : [N, Z]
+const DOUBLE_BM = [[28,20],[44,32],[48,34],[56,40],[58,42],[68,48],[76,52],[78,52],[82,54],[90,60]];
+const DOUBLE_P = [[2,4],[2,6],[4,8],[6,10],[7,12],[12,18],[19,26],[20,28],[24,30]];
+const DOUBLE_N = [[4,1],[8,2],[12,4],[18,8]];
+const cle = (N, Z) => Z * 1000 + N;
+const MODE = new Map();
+for (const [c, s] of Object.entries(BRUT)) for (const p of s.split(" ")) { const [N, Z] = p.split(",").map(Number); MODE.set(cle(N, Z), CLE[c]); }
+const ens = l => new Set(l.map(([N, Z]) => cle(N, Z)));
+const S2BM = ens(DOUBLE_BM), S2P = ens(DOUBLE_P), S2N = ens(DOUBLE_N);
+const NMAX = 178, ZMAX = 118;
+
+// ---- écriture des noyaux et des équations (notations du cours) ----
+function nu(A, Z, X, zTxt) { return `<span class="nu"><span class="az"><span>${A}</span><span>${zTxt ?? Z}</span></span>${X}</span>`; }
+const noyau = (N, Z) => nu(N + Z, Z, SYM[Z]);
+const ELEC = nu(0, 0, "e", "−1"), POSI = nu(0, 0, "e", "+1"), ANTINU = nu(0, 0, "ν̄<sub>e</sub>"), NEUTRI = nu(0, 0, "ν<sub>e</sub>");
+const HE = nu(4, 2, "He"), PROT = nu(1, 1, "p"), NEUT = nu(1, 0, "n");
+const fois = (k, s) => (k > 1 ? k + "&#8239;" : "") + s;
+const nomNoyau = (N, Z) => Z === 0 ? "neutron" : `${NOM[Z]} ${N + Z}`;
+
+function fils(N, Z) {
+  const m = MODE.get(cle(N, Z)), k = cle(N, Z);
+  if (m === "m") return S2BM.has(k) ? { N: N - 2, Z: Z + 2, emis: fois(2, ELEC) + " + " + fois(2, ANTINU), lib: "β⁻ (double)" } : { N: N - 1, Z: Z + 1, emis: ELEC + " + " + ANTINU, lib: "β⁻" };
+  if (m === "p") return { N: N + 1, Z: Z - 1, emis: POSI + " + " + NEUTRI, lib: "β⁺ (ou capture électronique)" };
+  if (m === "a") return { N: N - 2, Z: Z - 2, emis: HE, lib: "α" };
+  if (m === "P") { const q = S2P.has(k) ? 2 : (MODE.has(cle(N, Z - 1)) ? 1 : 2); return { N: N, Z: Z - q, emis: fois(q, PROT), lib: q === 2 ? "émission de deux protons" : "émission d'un proton" }; }
+  if (m === "n") { const q = S2N.has(k) ? 2 : (MODE.has(cle(N - 1, Z)) ? 1 : 2); return { N: N - q, Z: Z, emis: fois(q, NEUT), lib: q === 2 ? "émission de deux neutrons" : "émission d'un neutron" }; }
+  return null;
+}
+function chaine(N, Z) {
+  const pts = [[N, Z]], et = []; let fin = "";
+  for (let i = 0; i < 60; i++) {
+    const m = MODE.get(cle(N, Z));
+    if (m === "s") { fin = "stable"; break; }
+    if (m === "f") { fin = "fission"; break; }
+    const f = fils(N, Z);
+    if (!MODE.has(cle(f.N, f.Z))) { fin = "absent"; et.push({ ...f, pere: [N, Z] }); break; }
+    et.push({ ...f, pere: [N, Z] }); N = f.N; Z = f.Z; pts.push([N, Z]);
+  }
+  return { pts, et, fin };
+}
+
+// ---- diagramme ----
+const cv = document.getElementById("diag"), cx = cv.getContext("2d"), info = document.getElementById("info");
+let G = null, sel = null, ch = null, vus = 0, timer = null, enPause = false;
+function vue() {
+  const zoom = ch && document.getElementById("zoom").checked;
+  if (!zoom) return { n0: 0, n1: NMAX, z0: 0, z1: ZMAX };
+  const Ns = ch.pts.map(p => p[0]), Zs = ch.pts.map(p => p[1]);
+  let a = Math.min(...Ns), b = Math.max(...Ns), c = Math.min(...Zs), d = Math.max(...Zs);
+  let w = Math.max(b - a + 11, 26), h = Math.round(w * 0.66);
+  if (d - c + 9 > h) { h = d - c + 9; w = Math.round(h / 0.66); }
+  let n0 = Math.round((a + b) / 2 - w / 2), z0 = Math.round((c + d) / 2 - h / 2);
+  n0 = Math.max(-1, Math.min(n0, NMAX + 1 - w)); z0 = Math.max(-1, Math.min(z0, ZMAX + 1 - h));
+  return { n0, n1: n0 + w - 1, z0, z1: z0 + h - 1 };
+}
+function geom() { const V = vue(), W = cv.clientWidth, m = { l: 34, r: 8, t: 8, b: 30 }, c = (W - m.l - m.r) / (V.n1 - V.n0 + 1); return { W, H: m.t + m.b + c * (V.z1 - V.z0 + 1), m, c, V }; }
+const px = N => G.m.l + (N - G.V.n0) * G.c, py = Z => G.m.t + (G.V.z1 - Z) * G.c;
+function dessine() {
+  G = geom(); const dpr = window.devicePixelRatio || 1;
+  cv.style.height = G.H + "px"; cv.width = G.W * dpr; cv.height = G.H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const V = G.V, larg = V.n1 - V.n0 + 1, pg = larg > 90 ? 10 : larg > 40 ? 5 : 1, pe = larg > 90 ? 20 : larg > 40 ? 10 : 5;
+  const xg = px(V.n0), xd = px(V.n1) + G.c, yh = py(V.z1), yb = py(V.z0) + G.c;
+  cx.fillStyle = "#fff"; cx.fillRect(0, 0, G.W, G.H);
+  cx.save(); cx.beginPath(); cx.rect(xg, yh, xd - xg, yb - yh); cx.clip();
+  cx.strokeStyle = "#e6e6e6"; cx.lineWidth = 1;
+  for (let N = Math.ceil(V.n0 / pg) * pg; N <= V.n1; N += pg) { cx.beginPath(); cx.moveTo(px(N) + G.c / 2, yh); cx.lineTo(px(N) + G.c / 2, yb); cx.stroke(); }
+  for (let Z = Math.ceil(V.z0 / pg) * pg; Z <= V.z1; Z += pg) { cx.beginPath(); cx.moveTo(xg, py(Z) + G.c / 2); cx.lineTo(xd, py(Z) + G.c / 2); cx.stroke(); }
+  for (const [k, m] of MODE) {
+    const N = k % 1000, Z = Math.floor(k / 1000);
+    if (N < V.n0 || N > V.n1 || Z < V.z0 || Z > V.z1) continue;
+    cx.fillStyle = COUL[m]; cx.fillRect(px(N), py(Z), G.c, G.c);
+    if (G.c >= 9) { cx.strokeStyle = "rgba(0,0,0,0.25)"; cx.lineWidth = 0.5; cx.strokeRect(px(N), py(Z), G.c, G.c); }
+  }
+  if (ch) {
+    const P = ch.pts.slice(0, vus + 1), ctr = ([N, Z]) => [px(N) + G.c / 2, py(Z) + G.c / 2];
+    cx.strokeStyle = "#000"; cx.fillStyle = "#000"; cx.lineWidth = 2;
+    for (let i = 1; i < P.length; i++) {
+      const [x0, y0] = ctr(P[i - 1]), [x1, y1] = ctr(P[i]), a = Math.atan2(y1 - y0, x1 - x0), L = Math.max(5, G.c * 0.9);
+      cx.lineCap = "round";
+      cx.strokeStyle = "#000"; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+      cx.strokeStyle = "#fff"; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+      cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x1 - L * Math.cos(a - 0.45), y1 - L * Math.sin(a - 0.45)); cx.lineTo(x1 - L * Math.cos(a + 0.45), y1 - L * Math.sin(a + 0.45)); cx.closePath();
+      cx.fillStyle = "#fff"; cx.fill(); cx.strokeStyle = "#000"; cx.lineWidth = 1.5; cx.stroke();
+    }
+    const [xa, ya] = ctr(P[0]), [xb, yb] = ctr(P[P.length - 1]), R = Math.max(6, G.c * 1.3);
+    cx.lineWidth = 4.5; cx.strokeStyle = "#000"; cx.beginPath(); cx.arc(xa, ya, R, 0, 2 * Math.PI); cx.stroke();
+    cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.beginPath(); cx.arc(xa, ya, R, 0, 2 * Math.PI); cx.stroke();
+    cx.strokeStyle = "#000"; cx.lineWidth = 5; cx.beginPath(); cx.arc(xb, yb, R + 2, 0, 2 * Math.PI); cx.stroke();
+    cx.strokeStyle = "#ff00ff"; cx.lineWidth = 3; cx.beginPath(); cx.arc(xb, yb, R + 2, 0, 2 * Math.PI); cx.stroke();
+    if (G.c >= 24) {
+      cx.font = `600 ${Math.min(13, G.c * 0.36)}px system-ui, sans-serif`; cx.textAlign = "center";
+      for (const [N, Z] of P) { const [x, y] = ctr([N, Z]), t = (N + Z) + SYM[Z]; cx.lineWidth = 3; cx.strokeStyle = "#fff"; cx.strokeText(t, x, y - G.c * 0.22); cx.fillStyle = "#000"; cx.fillText(t, x, y - G.c * 0.22); }
+    }
+  }
+  cx.restore();
+  cx.strokeStyle = "#000"; cx.fillStyle = "#333"; cx.lineWidth = 1; cx.font = "11px system-ui, sans-serif";
+  cx.beginPath(); cx.moveTo(xg - 2, yh); cx.lineTo(xg - 2, yb + 2); cx.lineTo(xd, yb + 2); cx.stroke();
+  cx.textAlign = "center"; for (let N = Math.ceil(Math.max(0, V.n0) / pe) * pe; N <= V.n1; N += pe) cx.fillText(N, px(N) + G.c / 2, yb + 15);
+  cx.textAlign = "right"; for (let Z = Math.ceil(Math.max(0, V.z0) / pe) * pe; Z <= V.z1; Z += pe) cx.fillText(Z, xg - 6, py(Z) + G.c / 2 + 4);
+  cx.textAlign = "right"; cx.fillText("N (nombre de neutrons)", G.W - G.m.r, G.H - 4);
+  cx.save(); cx.translate(11, G.m.t); cx.rotate(-Math.PI / 2); cx.textAlign = "right"; cx.fillText("Z (nombre de protons)", 0, 0); cx.restore();
+}
+function caseSous(ev) {
+  const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const N = G.V.n0 + Math.floor((x - G.m.l) / G.c), Z = G.V.z1 - Math.floor((y - G.m.t) / G.c);
+  if (MODE.has(cle(N, Z))) return [N, Z, x, y];
+  let best = null, d = 1e9; // case voisine la plus proche (cases petites sur un écran étroit)
+  for (let dN = -2; dN <= 2; dN++) for (let dZ = -2; dZ <= 2; dZ++) if (MODE.has(cle(N + dN, Z + dZ)) && dN * dN + dZ * dZ < d) { d = dN * dN + dZ * dZ; best = [N + dN, Z + dZ, x, y]; }
+  return best;
+}
+cv.addEventListener("mousemove", ev => {
+  const c = caseSous(ev); if (!c) { info.style.display = "none"; return; }
+  const [N, Z, x, y] = c;
+  info.innerHTML = `${noyau(N, Z)} &nbsp;${nomNoyau(N, Z)} — N = ${N}, Z = ${Z} — ${NOMMODE[MODE.get(cle(N, Z))]}`;
+  info.style.display = "block"; const w = info.offsetWidth;
+  info.style.left = Math.min(x + 14, cv.clientWidth - w - 4) + "px"; info.style.top = (y + 14) + "px";
+});
+cv.addEventListener("mouseleave", () => info.style.display = "none");
+cv.addEventListener("click", ev => { const c = caseSous(ev); if (c) choisir(c[0], c[1]); });
+
+// ---- saisie ----
+function lire(txt) {
+  const s = txt.normalize("NFC").trim(); if (!s) return null;
+  const A = s.match(/\d+/), l = s.replace(/[\d\s\-–_]+/g, " ").trim();
+  if (!A || !l) return null;
+  let Z = SYM.findIndex(x => x.toLowerCase() === l.toLowerCase());
+  if (Z < 0) Z = NOM.findIndex(x => x === l.toLowerCase());
+  if (Z < 0) return null;
+  return [parseInt(A[0]) - Z, Z];
+}
+function valider() {
+  const e = document.getElementById("err"), r = lire(document.getElementById("saisie").value);
+  if (!r) { e.textContent = "Écrire le symbole puis le nombre de masse, par exemple U-238."; return; }
+  if (!MODE.has(cle(r[0], r[1]))) { e.textContent = "Ce noyau ne figure pas dans le diagramme."; return; }
+  choisir(r[0], r[1]);
+}
+document.getElementById("btnChoisir").onclick = valider;
+document.getElementById("saisie").addEventListener("keydown", ev => { if (ev.key === "Enter") valider(); });
+
+// ---- chaîne et animation ----
+function choisir(N, Z) {
+  document.getElementById("err").textContent = "";
+  sel = [N, Z]; ch = chaine(N, Z);
+  document.getElementById("depart").innerHTML = `Noyau de départ : <span class="eq">${noyau(N, Z)}</span> <span class="nom">${nomNoyau(N, Z)} (N = ${N}, Z = ${Z}) — ${NOMMODE[MODE.get(cle(N, Z))]}</span>`;
+  lancer();
+}
+function lancer() { arreter(); vus = 0; enPause = false; maj(); timer = setInterval(avance, 1100); document.getElementById("btnPause").textContent = "Pause"; }
+function arreter() { if (timer) clearInterval(timer); timer = null; }
+function avance() { if (vus < ch.et.length) { vus++; maj(); } if (vus >= ch.et.length) { arreter(); maj(); } }
+function maj() {
+  const ol = document.getElementById("etapes"); ol.innerHTML = "";
+  ch.et.slice(0, vus).forEach((e, i) => {
+    const li = document.createElement("li"); if (i === vus - 1 && vus < ch.et.length) li.className = "cur";
+    const [N, Z] = e.pere;
+    li.innerHTML = `<span class="num">${i + 1}</span><span class="eq">${noyau(N, Z)} → ${e.Z >= 0 ? noyau(e.N, e.Z) : ""} + ${e.emis}</span><span class="mode">${e.lib}</span>`;
+    ol.appendChild(li);
+  });
+  const fini = vus >= ch.et.length;
+  if (fini) {
+    const [N, Z] = ch.pts[ch.pts.length - 1], li = document.createElement("li"); li.className = "fin";
+    if (ch.fin === "stable") li.innerHTML = `<span class="eq">${noyau(N, Z)}</span><span class="mode">${nomNoyau(N, Z)} : noyau stable, la vallée de stabilité est atteinte.</span>`;
+    else if (ch.fin === "fission") li.innerHTML = `<span class="eq">${noyau(N, Z)}</span><span class="mode">fission spontanée : le noyau se scinde en deux noyaux plus légers ; la chaîne s'arrête ici.</span>`;
+    else li.innerHTML = `<span class="mode">Le noyau fils ne figure pas dans les données : la chaîne s'arrête ici.</span>`;
+    ol.appendChild(li);
+  }
+  const n = ch.et.length;
+  document.getElementById("compte").textContent = n === 0 ? "" : `Désintégration${vus > 1 ? "s" : ""} : ${vus} sur ${n}`;
+  document.getElementById("btnRejouer").disabled = false;
+  document.getElementById("btnPause").disabled = fini;
+  document.getElementById("btnPas").disabled = fini;
+  dessine();
+}
+document.getElementById("btnRejouer").onclick = () => { if (ch) lancer(); };
+document.getElementById("btnPause").onclick = () => {
+  if (!ch) return;
+  if (timer) { arreter(); enPause = true; document.getElementById("btnPause").textContent = "Reprendre"; }
+  else { enPause = false; timer = setInterval(avance, 1100); document.getElementById("btnPause").textContent = "Pause"; }
+};
+document.getElementById("btnPas").onclick = () => { if (!ch) return; arreter(); document.getElementById("btnPause").textContent = "Reprendre"; avance(); };
+
+document.getElementById("legende").innerHTML = Object.keys(COUL).map(m => `<span><i class="sq" style="background:${COUL[m]}"></i>${NOMMODE[m]}</span>`).join("");
+document.getElementById("zoom").onchange = dessine;
+window.addEventListener("resize", dessine);
+dessine();
+</script>
+</body>
+</html>
