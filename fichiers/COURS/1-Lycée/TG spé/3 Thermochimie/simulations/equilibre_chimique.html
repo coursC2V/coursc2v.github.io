@@ -88,8 +88,7 @@
       <div class="row">
         <button class="primary" id="btnApply">Redémarrer</button>
         <button id="btnPause">Pause</button>
-        <label class="slider">k₁ <input type="range" id="k1Slider" min="1" max="20" step="1" value="8"><b id="k1Out">8</b></label>
-        <label class="slider">k₋₁ <input type="range" id="km1Slider" min="1" max="20" step="1" value="4"><b id="km1Out">4</b></label>
+        <label class="slider">K <input type="range" id="kSlider" min="0" max="8" step="1" value="5"><b id="kOut">2,0</b></label>
         <label class="slider">Vitesse <input type="range" id="speedSlider" min="0.5" max="4" step="0.5" value="2"><b id="speedOut">×2</b></label>
       </div>
     </div>
@@ -98,7 +97,7 @@
   <div class="col">
     <div class="cards three">
       <div class="card"><div class="lbl">Q = [C][D] / [A][B]</div><div class="val" id="qVal">—</div></div>
-      <div class="card"><div class="lbl">K = k₁ / k₋₁</div><div class="val" id="kVal">—</div></div>
+      <div class="card"><div class="lbl">K (constante d'équilibre)</div><div class="val" id="kVal">—</div></div>
       <div class="card"><div class="lbl">État</div><div class="val" id="etatVal" style="font-size:16px;line-height:1.6">—</div></div>
     </div>
     <canvas id="chart1"></canvas>
@@ -116,7 +115,11 @@ const pvx = new Float32Array(MAXN), pvy = new Float32Array(MAXN);
 const ptype = new Uint8Array(MAXN);              // 0 = A, 1 = B, 2 = C, 3 = D
 const cellHead = new Int32Array(GC * GR), nxt = new Int32Array(MAXN);
 const NEIGHBORS = [[1, 0], [-1, 1], [0, 1], [1, 1]];
-let N = 0, k1 = 8, km1 = 4;
+let N = 0, K = 2;
+// Probabilités de réaction par choc : p₁ (A + B → C + D) et p₋₁ (C + D → A + B), de rapport p₁ / p₋₁ = K
+const PMAX = 0.5;
+function p1() { return K >= 1 ? PMAX : PMAX * K; }
+function pm1() { return K >= 1 ? PMAX / K : PMAX; }
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -160,12 +163,12 @@ function pair(i, j) {
 
   const s = ptype[i] + ptype[j];
   if (s === 1) {                                  // A + B
-    if (Math.random() < Math.min(0.9, k1 / 40)) {
+    if (Math.random() < p1()) {
       ptype[i] = ptype[i] === 0 ? 2 : 3;
       ptype[j] = ptype[j] === 0 ? 2 : 3;
     }
   } else if (s === 5) {                           // C + D
-    if (Math.random() < Math.min(0.9, km1 / 40)) {
+    if (Math.random() < pm1()) {
       ptype[i] = ptype[i] === 2 ? 0 : 1;
       ptype[j] = ptype[j] === 2 ? 0 : 1;
     }
@@ -341,14 +344,13 @@ function drawChart2() {
   const { ctx, w, h } = setupCanvas(c2);
   const pad = { l: 44, r: 12, t: 34, b: 26 };
   const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
-  const K = k1 / km1;
   ctx.fillStyle = '#e6e8ec'; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'left';
   ctx.fillText('Q(t)', pad.l, 20);
   ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(pad.l + 38, 16); ctx.lineTo(pad.l + 56, 16); ctx.stroke();
   ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
   ctx.beginPath(); ctx.moveTo(pad.l + 90, 16); ctx.lineTo(pad.l + 108, 16); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#e6e8ec'; ctx.fillText('K = ' + K.toFixed(2), pad.l + 114, 20);
+  ctx.fillStyle = '#e6e8ec'; ctx.fillText('K = ' + fmtK(K), pad.l + 114, 20);
   if (hlen < 2) return;
   const tMin = ht[hidx(0)]; let tMax = ht[hidx(hlen - 1)];
   if (tMax - tMin < 1) tMax = tMin + 1;
@@ -375,8 +377,7 @@ function drawChart2() {
 
 function updateMetrics(c) {
   ['nA', 'nB', 'nC', 'nD'].forEach((id, t) => document.getElementById(id).textContent = fmtMol(c[t]));
-  const K = k1 / km1;
-  document.getElementById('kVal').textContent = K.toFixed(2);
+  document.getElementById('kVal').textContent = fmtK(K);
   const q = qOf(c);
   document.getElementById('qVal').textContent = isFinite(q) ? q.toFixed(2) : (c[2] * c[3] > 0 ? '∞' : '—');
   const ev = document.getElementById('etatVal');
@@ -495,8 +496,9 @@ document.getElementById('btnApply').addEventListener('click', applyQuantities);
 document.getElementById('btnPause').addEventListener('click', function () {
   paused = !paused; this.textContent = paused ? 'Reprendre' : 'Pause'; if (!paused) last = null;
 });
-document.getElementById('k1Slider').addEventListener('input', function () { k1 = +this.value; document.getElementById('k1Out').textContent = k1; });
-document.getElementById('km1Slider').addEventListener('input', function () { km1 = +this.value; document.getElementById('km1Out').textContent = km1; });
+const K_VALEURS = [0.1, 0.2, 0.25, 0.5, 1, 2, 4, 5, 10];
+function fmtK(v) { return (v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : v.toFixed(0)).replace('.', ','); }
+document.getElementById('kSlider').addEventListener('input', function () { K = K_VALEURS[+this.value]; document.getElementById('kOut').textContent = fmtK(K); });
 document.getElementById('speedSlider').addEventListener('input', function () { speed = +this.value; document.getElementById('speedOut').textContent = '×' + speed; });
 
 new ResizeObserver(drawGlass).observe(beaker);

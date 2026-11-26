@@ -17,4 +17,5 @@ footer{max-width:62rem;margin:0 auto;padding:1rem;color:var(--doux);font-size:.8
 button.bouton{border:0;cursor:pointer;font:inherit;font-weight:bold}
 .bouton{display:inline-block;padding:.45rem 1.2rem;border-radius:8px;background:var(--accent);color:var(--fond);text-decoration:none;font-weight:bold}.bouton:hover{opacity:.88}
 .refs li{margin:.7rem 0}.refs .doux{font-size:.95rem}
+.courriel{margin:1rem 0}.courriel .texte{white-space:pre-wrap;overflow-wrap:anywhere;margin:.6rem 0 0}.courriel ul{margin:.2rem 0}
 pre.prompt{white-space:pre-wrap;background:var(--carte);border:1px solid var(--bord);border-radius:10px;padding:1rem;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}

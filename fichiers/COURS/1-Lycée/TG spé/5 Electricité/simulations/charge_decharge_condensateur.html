@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charge et décharge d'un condensateur</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #12141a;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1;
+    --accent: #4a9eff; --u: #c4b5fd; --wire: #cfd6e2; --ok: #34d399; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px; min-height: 100vh;
+  }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto; }
+  @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .card .lbl { font-size: 11px; color: var(--muted); }
+  .card .val { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  svg#circuit { display: block; width: 100%; height: auto; }
+  canvas { display: block; width: 100%; height: 380px; border: 1px solid var(--border); border-radius: 8px; background: var(--plot); }
+  .comp { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .comp .nm { width: 22px; font-weight: 600; }
+  .comp input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .comp output { min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button {
+    background: var(--plot); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.on { border-color: var(--accent); background: rgba(74,158,255,0.15); }
+  .slider { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .slider input { width: 80px; accent-color: var(--accent); }
+  .slider b { color: var(--text); font-weight: 500; min-width: 22px; display: inline-block; }
+  .note { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Charge et décharge d'un condensateur (circuit RC)</h1>
+
+<div class="layout">
+
+  <div class="col">
+    <div class="panel">
+      <svg id="circuit" viewBox="0 0 380 230" aria-label="Schéma du circuit RC avec interrupteur à deux positions">
+        <g stroke="var(--wire)" stroke-width="2" fill="none" stroke-linecap="round">
+          <!-- générateur : fil du haut vers la position 1 -->
+          <polyline points="50,105 50,40 125,40"/>
+          <polyline points="50,125 50,190 330,190 330,125"/>
+          <!-- position 2 : fil vers le bas -->
+          <polyline points="125,85 125,190"/>
+          <!-- du pivot à R, puis à C -->
+          <polyline points="170,40 205,40"/>
+          <rect x="205" y="30" width="60" height="20" rx="2"/>
+          <polyline points="265,40 330,40 330,105"/>
+        </g>
+        <!-- générateur (pile) -->
+        <line x1="34" y1="105" x2="66" y2="105" stroke="var(--wire)" stroke-width="2"/>
+        <line x1="42" y1="125" x2="58" y2="125" stroke="var(--wire)" stroke-width="5"/>
+        <text x="20" y="120" fill="var(--text)" font-size="15" font-style="italic" text-anchor="middle">E</text>
+        <!-- condensateur -->
+        <line x1="310" y1="105" x2="350" y2="105" stroke="var(--wire)" stroke-width="3"/>
+        <line x1="310" y1="125" x2="350" y2="125" stroke="var(--wire)" stroke-width="3"/>
+        <text x="296" y="120" fill="var(--text)" font-size="15" font-style="italic" text-anchor="end">C</text>
+        <!-- tension uC -->
+        <path d="M362,140 L362,90" stroke="var(--u)" stroke-width="2" fill="none"/>
+        <path d="M357,98 L362,88 L367,98 Z" fill="var(--u)"/>
+        <text x="370" y="72" fill="var(--u)" font-size="15" font-style="italic" text-anchor="end">u<tspan font-size="11" dy="4">C</tspan></text>
+        <!-- R -->
+        <text x="235" y="22" fill="var(--text)" font-size="15" font-style="italic" text-anchor="middle">R</text>
+        <!-- interrupteur K -->
+        <circle cx="125" cy="40" r="3.5" fill="var(--wire)"/>
+        <circle cx="125" cy="85" r="3.5" fill="var(--wire)"/>
+        <circle cx="170" cy="40" r="3.5" fill="var(--wire)"/>
+        <circle cx="125" cy="190" r="3.5" fill="var(--wire)"/>
+        <line id="lame" x1="170" y1="40" x2="128" y2="40" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+        <text x="115" y="34" fill="var(--muted)" font-size="12" text-anchor="end">1</text>
+        <text x="115" y="89" fill="var(--muted)" font-size="12" text-anchor="end">2</text>
+        <text x="150" y="20" fill="var(--text)" font-size="15" font-style="italic" text-anchor="middle">K</text>
+      </svg>
+      <div class="row">
+        <button id="btnCharge" class="on">Charge : K en position 1</button>
+        <button id="btnDecharge">Décharge : K en position 2</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <span class="note">Valeurs des composants — modifier une valeur relance l'enregistrement, condensateur déchargé</span>
+      <label class="comp"><span class="nm">E</span><input type="range" id="sE" min="2" max="24" step="1" value="12"><output id="oE"></output></label>
+      <label class="comp"><span class="nm">R</span><input type="range" id="sR" min="0" max="9" step="1" value="6"><output id="oR"></output></label>
+      <label class="comp"><span class="nm">C</span><input type="range" id="sC" min="0" max="9" step="1" value="6"><output id="oC"></output></label>
+      <div class="row">
+        <button id="btnReset">Réinitialiser</button>
+        <button id="btnPause">Pause</button>
+        <label class="slider">Vitesse <input type="range" id="speedSlider" min="0.5" max="4" step="0.5" value="1"><b id="speedOut">×1</b></label>
+      </div>
+      <span class="note" id="echelle"></span>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cards">
+      <div class="card"><div class="lbl">t</div><div class="val" id="tVal">—</div></div>
+      <div class="card"><div class="lbl">u<sub>C</sub></div><div class="val" id="uVal">—</div></div>
+      <div class="card"><div class="lbl">τ = R·C</div><div class="val" id="tauVal">—</div></div>
+    </div>
+    <canvas id="chart"></canvas>
+  </div>
+
+</div>
+
+<script>
+const R_VAL = [100, 220, 470, 1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3, 100e3];        // Ω
+const C_VAL = [1e-6, 2.2e-6, 4.7e-6, 10e-6, 22e-6, 47e-6, 100e-6, 220e-6, 470e-6, 1e-3]; // F
+const NPTS = 1500;            // points d'enregistrement sur la durée de l'axe
+const DUREE_AXE = 10;         // durée de l'axe des temps, en multiples de τ
+
+let E = 12, R = 10e3, C = 100e-6, tau = 1;
+let pos = 1;                  // position de l'interrupteur K
+let t = 0, u = 0, paused = false, speed = 1, last = null;
+let ht = [], hu = [];
+
+function virgule(x, d) { return x.toFixed(d).replace('.', ','); }
+function chiffres(x) {         // 2 ou 3 chiffres significatifs, virgule décimale
+  if (x === 0) return '0';
+  const d = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(x))));
+  let r = virgule(x, Math.min(d, 4));
+  if (r.includes(',')) r = r.replace(/0+$/, '').replace(/,$/, '');
+  return r;
+}
+function fmtR(r) { return r >= 1e3 ? chiffres(r / 1e3) + ' kΩ' : chiffres(r) + ' Ω'; }
+function fmtC(c) { return c >= 1e-3 ? chiffres(c * 1e3) + ' mF' : chiffres(c * 1e6) + ' µF'; }
+function fmtT(s) { return s < 1 ? chiffres(s * 1e3) + ' ms' : chiffres(s) + ' s'; }
+function fmtU(v) { return virgule(v, 2) + ' V'; }
+
+function lireComposants() {
+  E = +document.getElementById('sE').value / 2;
+  R = R_VAL[+document.getElementById('sR').value];
+  C = C_VAL[+document.getElementById('sC').value];
+  tau = R * C;
+  document.getElementById('oE').textContent = virgule(E, 1) + ' V';
+  document.getElementById('oR').textContent = fmtR(R);
+  document.getElementById('oC').textContent = fmtC(C);
+  document.getElementById('tauVal').textContent = fmtT(tau);
+  document.getElementById('echelle').textContent =
+    'Défilement : ' + fmtT(tau * speed) + ' de simulation par seconde à l\'écran ; axe des temps de 0 à ' + fmtT(DUREE_AXE * tau) + '.';
+}
+
+function reinitialiser() {
+  lireComposants();
+  t = 0; u = 0; last = null;
+  ht = [0]; hu = [0];
+}
+
+function setPos(p) {
+  pos = p;
+  const lame = document.getElementById('lame');
+  if (p === 1) { lame.setAttribute('x2', 128); lame.setAttribute('y2', 40); }
+  else { lame.setAttribute('x2', 127); lame.setAttribute('y2', 82); }
+  document.getElementById('btnCharge').classList.toggle('on', p === 1);
+  document.getElementById('btnDecharge').classList.toggle('on', p === 2);
+}
+
+// Solution exacte sur chaque pas : charge uC → E, décharge uC → 0, constante de temps τ = RC
+function avancer(dt) {
+  const f = Math.exp(-dt / tau);
+  u = pos === 1 ? E + (u - E) * f : u * f;
+  t += dt;
+}
+
+// ---------- Graphique ----------
+const cv = document.getElementById('chart');
+function pasRond(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+function dessiner() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 50, r: 16, t: 34, b: 32 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const tMax = DUREE_AXE * tau, uMax = Math.max(E * 1.15, 1);
+  const X = s => pad.l + s / tMax * pw, Y = v => pad.t + ph * (1 - v / uMax);
+  ctx.font = '11px system-ui, sans-serif'; ctx.lineWidth = 1;
+  // grille et graduations
+  const du = pasRond(uMax / 5);
+  for (let v = 0; v <= uMax + 1e-9; v += du) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(w - pad.r, Y(v)); ctx.stroke();
+    ctx.fillStyle = '#8b93a1'; ctx.textAlign = 'right'; ctx.fillText(chiffres(v), pad.l - 6, Y(v) + 4);
+  }
+  const unite = tMax < 1 ? 1e-3 : 1, nomU = tMax < 1 ? 'ms' : 's';
+  const dtg = pasRond(tMax / unite / 6) * unite;
+  ctx.textAlign = 'center';
+  for (let s = 0; s <= tMax + 1e-12; s += dtg) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.beginPath(); ctx.moveTo(X(s), pad.t); ctx.lineTo(X(s), pad.t + ph); ctx.stroke();
+    ctx.fillStyle = '#8b93a1'; ctx.fillText(chiffres(s / unite), X(s), h - 12);
+  }
+  ctx.textAlign = 'left'; ctx.font = '10px system-ui, sans-serif';
+  ctx.fillText('uC (V)', 6, pad.t - 12);
+  ctx.textAlign = 'right'; ctx.fillText('t (' + nomU + ')', w - pad.r, h - 1);
+  // droite u = E
+  ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(pad.l, Y(E)); ctx.lineTo(w - pad.r, Y(E)); ctx.stroke(); ctx.setLineDash([]);
+  // légende
+  ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(pad.l, 16); ctx.lineTo(pad.l + 18, 16); ctx.stroke();
+  ctx.fillStyle = '#e6e8ec'; ctx.fillText('uC(t)', pad.l + 24, 20);
+  ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(pad.l + 90, 16); ctx.lineTo(pad.l + 108, 16); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillText('E = ' + virgule(E, 1) + ' V', pad.l + 114, 20);
+  // courbe
+  ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let k = 0; k < ht.length; k++) { k === 0 ? ctx.moveTo(X(ht[k]), Y(hu[k])) : ctx.lineTo(X(ht[k]), Y(hu[k])); }
+  ctx.stroke();
+}
+
+function afficher() {
+  document.getElementById('tVal').textContent = fmtT(t);
+  document.getElementById('uVal').textContent = fmtU(u);
+  dessiner();
+}
+
+function frame(ts) {
+  const tMax = DUREE_AXE * tau, pasEnr = tMax / NPTS;
+  if (!paused && t < tMax) {
+    if (last !== null) {
+      let reste = Math.min((ts - last) / 1000, 0.05) * speed * tau;
+      while (reste > 0 && t < tMax) {
+        const d = Math.min(reste, pasEnr, tMax - t);
+        avancer(d); reste -= d;
+        if (t - ht[ht.length - 1] >= pasEnr * 0.999 || t >= tMax) { ht.push(t); hu.push(u); }
+      }
+    }
+    last = ts;
+  } else last = ts;
+  afficher();
+  requestAnimationFrame(frame);
+}
+
+// ---------- Contrôles ----------
+document.getElementById('btnCharge').addEventListener('click', () => setPos(1));
+document.getElementById('btnDecharge').addEventListener('click', () => setPos(2));
+document.getElementById('btnReset').addEventListener('click', reinitialiser);
+document.getElementById('btnPause').addEventListener('click', function () {
+  paused = !paused; this.textContent = paused ? 'Reprendre' : 'Pause';
+});
+['sE', 'sR', 'sC'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', reinitialiser);
+});
+document.getElementById('speedSlider').addEventListener('input', function () {
+  speed = +this.value; document.getElementById('speedOut').textContent = '×' + virgule(speed, speed % 1 ? 1 : 0); lireComposants();
+});
+new ResizeObserver(dessiner).observe(cv);
+setPos(1);
+reinitialiser();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
