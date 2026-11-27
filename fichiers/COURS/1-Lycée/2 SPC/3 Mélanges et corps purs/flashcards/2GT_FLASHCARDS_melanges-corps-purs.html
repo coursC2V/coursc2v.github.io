@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mélanges et corps purs – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Mélanges et corps purs – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Leçon I – Corps purs et mélanges (p. 5-6) ; II – Description macroscopique des mélanges (p. 7) ; III – Fabriquer une solution (p. 9-10) ; exercices de cours (corrigés p. 23) ===== */
+ ["Comment appelle-t-on un ensemble très grand d’entités microscopiques identiques ?", "Une espèce chimique.", 5],
+ ["Quelle expression utilise-t-on pour parler d’un corps à l’échelle macroscopique, et quelle expression pour l’échelle microscopique (invisible à l’œil nu) ?", "« Espèce chimique » pour l’échelle macroscopique (celle d’un corps à notre échelle) et « entités microscopiques » pour l’échelle microscopique.", 5],
+ ["Comment appelle-t-on un échantillon constitué d’une seule espèce chimique ?", "Un corps pur.", 5],
+ ["Comment appelle-t-on un échantillon qui contient plusieurs espèces chimiques ?", "Un mélange.", 5],
+ ["Quels sont les deux types de mélanges ?", "Les mélanges homogènes et les mélanges hétérogènes.", 5],
+ ["Comment appelle-t-on un mélange dont on ne distingue pas les constituants, les substances étant uniformément réparties et ne formant qu’une seule phase visible ?", "Un mélange homogène.", 5],
+ ["Comment appelle-t-on un mélange dont on peut distinguer les différents constituants, les substances n’étant pas uniformément réparties et formant plusieurs phases distinctes ?", "Un mélange hétérogène.", 5],
+ ["Quelle est l’espèce chimique majoritaire contenue dans un verre d’eau ?", "L’eau.", "5 et 23"],
+ ["Quels sont le nom et la formule de l’entité contenue dans un verre d’eau ?", "La molécule d’eau, de formule H<sub>2</sub>O.", "5 et 23"],
+ ["Une solution hydroalcoolique (solution aseptisante pour les mains) contient plusieurs espèces chimiques, dont l’eau et l’éthanol, et ne forme qu’une seule phase visible. Est-ce un corps pur ou un mélange ? Est-il homogène ou hétérogène ? Justifier.", "C’est un mélange, car il contient plusieurs espèces chimiques ; il est homogène, car on ne distingue qu’une seule phase.", "5 et 23"],
+ ["Quel test permet d’identifier le dioxygène gazeux O<sub>2</sub> (g) ?", "Le dioxygène enflamme une allumette incandescente.", 5],
+ ["Quel test permet d’identifier le dioxyde de carbone ?", "Le dioxyde de carbone trouble l’eau de chaux.", 5],
+ ["Quel test permet d’identifier le dihydrogène ?", "Le dihydrogène produit une détonation à l’approche d’une flamme.", 5],
+ ["Le zeppelin allemand Hindenburg, gonflé d’un gaz, a brûlé violemment lors de l’accident du 6 mai 1937 aux États-Unis. Proposer une hypothèse sur le gaz avec lequel il avait été gonflé.", "Le dihydrogène : très léger, il brûle violemment dans l’air au contact d’une flamme ou d’une étincelle (test du dihydrogène).", "5 et 23"],
+ ["Comment calcule-t-on la masse volumique $ρ$ d’un corps en fonction de la masse $m$ d’un échantillon de ce corps et de son volume $V$ ?", "$ρ$ = $m$ / $V$.", 6],
+ ["La masse volumique peut-elle être mesurée pour un mélange ?", "Oui : la masse volumique se calcule pour un corps pur ou pour un mélange, en divisant la masse d’un échantillon par son volume.", 6],
+ ["Pour quels corps la masse volumique est-elle caractéristique ?", "Pour les corps purs.", 6],
+ ["Quelle est la masse volumique de l’eau à 20 °C ?", "$ρ$<sub>eau</sub> = 0,998 kg·L⁻¹.", 6],
+ ["Citer deux méthodes physiques qui permettent d’identifier des espèces chimiques.", "La mesure de la masse volumique et la mesure de la température de changement d’état.", 6],
+ ["Comment évolue la température d’un corps pur pendant son changement d’état, si la pression est constante ?", "Elle reste constante : un corps pur change d’état à température constante.", 6],
+ ["Comment évolue en général la température de changement d’état d’un mélange ?", "Elle n’est pas constante : elle est variable et dépend entre autres de la composition du mélange.", 6],
+ ["Quelle grandeur, à pression donnée, est caractéristique d’un corps pur et change en général quand on change de corps pur, par exemple pour l’ébullition ?", "La température de changement d’état.", 6],
+ ["On fait bouillir de l’eau déionisée et de l’eau salée à 10 %. Laquelle des deux a une température qui reste constante pendant l’ébullition ? Justifier.", "L’eau déionisée : c’est un corps pur, qui bout à température constante (palier). Pour l’eau salée (un mélange), la température augmente pendant l’ébullition.", "6 et 23"],
+ ["Sur une courbe de la température $θ$ en fonction du temps $t$, quelle caractéristique permet de reconnaître le changement d’état d’un corps pur ?", "Un palier de température.", "12 et 23"],
+ ["Que représente le pourcentage massique d’un composant dans un mélange ?", "Le nombre de grammes de ce composant dans 100 g de mélange.", 7],
+ ["Que représente le pourcentage volumique d’un composant dans un mélange ?", "Le nombre de litres de ce composant dans 100 L de mélange.", 7],
+ ["Une bague à 6 carats contient 25 % d’or (pourcentage massique), le reste étant un autre métal moins cher. Quelle masse d’or contiennent 100 g de cette bague ?", "25 g d’or (25 % = 25 g d’or dans 100 g de mélange).", "7 et 23"],
+ ["Quelle est la composition volumique de l’air sec au voisinage du sol, pour ses deux principaux constituants ?", "78 % de diazote et 21 % de dioxygène.", 7],
+ ["Quels sont les deux autres gaz cités dans la composition volumique de l’air sec au voisinage du sol, avec leurs pourcentages volumiques ?", "L’argon (0,93 %) et le dioxyde de carbone (0,04 %).", 7],
+ ["L’air sec au voisinage du sol est-il un mélange homogène ou hétérogène, et de quel état physique ?", "C’est un mélange gazeux homogène.", 7],
+ ["Comment appelle-t-on le corps liquide, solide ou gazeux qui est dissous dans un liquide pour former une solution ?", "Le soluté.", 9],
+ ["Comment appelle-t-on le liquide capable de dissoudre un autre corps liquide, solide ou gazeux ?", "Le solvant.", 9],
+ ["Comment appelle-t-on le mélange d’un solvant et d’un soluté ?", "Une solution.", 9],
+ ["Comment appelle-t-on une solution dont le solvant est l’eau ?", "Une solution aqueuse.", 9],
+ ["Que signifie « dissoudre » un corps dans un solvant ?", "Disperser ce corps dans le solvant à l’échelle des entités microscopiques : le soluté n’est plus visible, mais il est toujours présent et sa masse se conserve.", 9],
+ ["Un soda est une solution aqueuse. Quel est son solvant ? Citer quelques solutés.", "Le solvant est l’eau ; les solutés sont par exemple le sucre, le dioxyde de carbone, des arômes, un colorant, la caféine.", "9 et 23"],
+ ["Comment fabrique-t-on une solution par dissolution ?", "On dissout une masse $m$<sub>soluté</sub> de soluté dans de l’eau déionisée, de telle sorte à obtenir un volume $V$<sub>solution</sub> de solution.", 9],
+ ["Exprimer la concentration en masse $c$<sub>soluté</sub> d’une solution en fonction de la masse $m$<sub>soluté</sub> de soluté dissous et du volume $V$<sub>solution</sub> de solution.", "$c$<sub>soluté</sub> = $m$<sub>soluté</sub> / $V$<sub>solution</sub>.", 9],
+ ["Pour préparer 100 mL de solution par dissolution de 0,27 g de sulfate de cuivre, quel protocole suit-on ?", "Peser 0,27 g de sulfate de cuivre dans une coupelle, les introduire dans une fiole jaugée de 100 mL avec un entonnoir, rincer la coupelle et l’entonnoir à l’eau déionisée, remplir la fiole aux trois quarts, agiter jusqu’à dissolution, compléter jusqu’au trait de jauge, homogénéiser.", "9 et 23"],
+ ["Comment peut-on fabriquer une solution à partir d’une solution existante ?", "En diluant la solution existante.", 10],
+ ["Que signifie diluer $f$ fois une solution ?", "Diviser sa concentration par $f$.", 10],
+ ["Exprimer la concentration $c$<sub>fille</sub> de la solution obtenue en diluant $f$ fois une solution de concentration $c$<sub>mère</sub>, en fonction de $c$<sub>mère</sub> et de $f$.", "$c$<sub>fille</sub> = $c$<sub>mère</sub> / $f$.", 10],
+ ["Pour diluer $f$ fois une solution et obtenir un volume final $V$<sub>fille</sub>, exprimer le volume $V$<sub>mère</sub> de solution mère à prélever, en fonction de $V$<sub>fille</sub> et de $f$.", "$V$<sub>mère</sub> = $V$<sub>fille</sub> / $f$.", 10],
+ ["On dilue 10 fois une solution de sulfate de cuivre pour obtenir 100 mL de solution. Quel matériel faut-il ?", "Un bécher, une pipette jaugée de 10 mL et une propipette, une fiole jaugée de 100 mL, une pissette d’eau déionisée.", "10 et 23"],
+ ["On dilue 10 fois une solution de sulfate de cuivre pour obtenir 100 mL de solution. Quel protocole suit-on ?", "Verser un peu de solution mère dans un bécher, en prélever 10 mL à la pipette jaugée, les verser dans la fiole jaugée de 100 mL, compléter avec de l’eau déionisée jusqu’au trait de jauge, homogénéiser.", "10 et 23"],
+ ["Le laiton est un alliage composé essentiellement de cuivre et de zinc. Est-ce un corps pur ou un mélange ? Justifier.", "Un mélange, car le laiton est un alliage de cuivre et de zinc, c’est-à-dire de plusieurs espèces chimiques.", "11 et 23"],
+ ["Pour savoir si l’air a une masse, un élève pèse un ballon gonflé puis le pèse de nouveau après avoir laissé échapper de l’air. Comment peut-on distinguer l’eau de l’air à l’aide de leur masse volumique ?", "À volume égal, l’eau a une masse environ mille fois plus grande que l’air : on mesure la masse d’un même volume des deux, ou l’on compare leurs masses volumiques (environ 1 kg·L⁻¹ pour l’eau, environ 1 g·L⁻¹ pour l’air).", "15 et 23"],
+ ["On fabrique une solution de volume 200 mL à partir de 10 g de sucre solide. Est-elle fabriquée par dissolution ou par dilution ? Justifier.", "Par dissolution, car on part d’un solide.", "16 et 23"],
+ ["On fabrique une solution de volume 200 mL par dissolution de 10 g de sucre. Quel matériel faut-il ?", "Une balance, une coupelle, une spatule, un entonnoir, une fiole jaugée de 200 mL, une pissette d’eau distillée.", "16 et 23"],
+ ["La chaux (hydroxyde de calcium) est un composé ionique de formule Ca(OH)<sub>2</sub> (s), constitué de cations calcium et d’anions hydroxyde. Quelle est la formule de l’ion calcium, et quelle est celle de l’ion hydroxyde ? Justifier.", "L’ion calcium est Ca²⁺ ; le solide est électriquement neutre et contient deux ions hydroxyde pour un ion calcium, d’où l’ion hydroxyde HO⁻.", "18 et 23"],
+ ["Un remède à base d’eau de chaux se préparait ainsi : prélever 1 cuillère à soupe d’eau de chaux, la verser dans un biberon de 500 mL, compléter avec de l’eau, mélanger. Pourquoi ce mode opératoire correspond-il à un protocole de dilution ?", "On prélève une partie d’une solution et on ajoute de l’eau : la concentration diminue.", "18 et 23"],
+ ["Le chlorure de sodium est un composé ionique formé d’ions chlorure Cl⁻ et d’ions sodium Na⁺. Quelle est sa formule ? Justifier.", "NaCl : un ion Na⁺ pour un ion Cl⁻, pour que le solide soit électriquement neutre.", "19 et 23"],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Mélanges et corps purs, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>
