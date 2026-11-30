@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éléments chimiques – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Éléments chimiques – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+
+ /* ===== Éléments chimiques ===== */
+ ["Comment appelle-t-on une entité chimique constituée d’un noyau autour duquel gravitent des électrons ?",
+  "Un atome. Il est électriquement neutre.", 7],
+ ["Comment appelle-t-on une entité chimique formée d’atomes reliés entre eux par des liaisons ?",
+  "Une molécule.", 7],
+ ["Comment appelle-t-on un atome ou une molécule chargé électriquement ?",
+  "Un ion.", 7],
+ ["Indiquer la nature de l’entité (atome, molécule ou ion) représentée par H, et justifier.",
+  "H : un atome.", "7 et 23"],
+ ["Indiquer la nature de l’entité (atome, molécule ou ion) représentée par H<sub>3</sub>O<sup>+</sup>, et justifier.",
+  "H<sub>3</sub>O<sup>+</sup> : un ion (un cation).", "7 et 23"],
+ ["Indiquer la nature de l’entité (atome, molécule ou ion) représentée par O<sub>2</sub>, et justifier.",
+  "O<sub>2</sub> : une molécule.", "7 et 23"],
+ ["Indiquer la nature de l’entité (atome, molécule ou ion) représentée par OH<sup>−</sup>(aq), et justifier.",
+  "OH<sup>−</sup>(aq) : un ion (un anion).", "7 et 23"],
+ ["Indiquer la nature de l’entité (atome, molécule ou ion) que constituent les particules du cuivre solide, et justifier.",
+  "Le cuivre solide est constitué d’atomes de cuivre.", "7 et 23"],
+ ["Un composé ionique est constitué d’ions positifs et d’ions négatifs. Est-il électriquement chargé ou neutre ?",
+  "Électriquement neutre : les composés ioniques sont des espèces chimiques électriquement neutres.", 7],
+ ["Comment appelle-t-on un ion positif ?",
+  "Un cation (par exemple : Ca<sup>2+</sup>, H<sup>+</sup>, Na<sup>+</sup>).", 7],
+ ["Comment appelle-t-on un ion négatif ?",
+  "Un anion (par exemple : Cl<sup>−</sup>, MnO<sub>4</sub><sup>−</sup>).", 7],
+ ["L’ion MnO<sub>4</sub><sup>−</sup> est-il un cation ou un anion ?",
+  "Un anion : c’est un ion négatif.", 7],
+ ["Un composé ionique est formé d’ions calcium Ca<sup>2+</sup> et d’ions chlorure Cl<sup>−</sup>. Établir sa formule.",
+  "CaCl<sub>2</sub> : deux ions chlorure pour un ion calcium (électroneutralité).", "7 et 23"],
+ ["Sur quoi les électrons d’un atome, qui tournent autour du noyau, sont-ils répartis ?",
+  "Sur des couches électroniques.", 9],
+ ["Quel est le signe de la charge du noyau d’un atome ?",
+  "Positif : le noyau est positif.", 9],
+ ["Quel est le signe de la charge des électrons d’un atome ?",
+  "Négatif : les électrons sont des particules de charge négative.", 9],
+ ["Dans l’écriture conventionnelle " + NUC("$A$","$Z$","X") + " d’un noyau, que représente $A$ ?",
+  "Le nombre de masse, qui correspond au nombre de nucléons.", 9],
+ ["Dans l’écriture conventionnelle " + NUC("$A$","$Z$","X") + " d’un noyau, que représente $Z$ ?",
+  "Le numéro atomique, qui est le nombre de protons.", 9],
+ ["Dans l’écriture conventionnelle " + NUC("$A$","$Z$","X") + " d’un noyau, $A$ est le nombre de nucléons et $Z$ le nombre de protons. Exprimer le nombre de neutrons $N$ en fonction de $A$ et de $Z$.",
+  "$N$ = $A$ − $Z$.", 9],
+ ["Comment appelle-t-on les particules qui constituent le noyau d’un atome ?",
+  "Les nucléons. Il en existe deux types : les neutrons et les protons.", 9],
+ ["Quelle est la valeur approchée de la masse d’un neutron ?",
+  "$m$<sub>neutron</sub> ≈ 1,7 × 10<sup>−27</sup> kg, comme la masse d’un proton ($m$<sub>proton</sub> ≈ $m$<sub>neutron</sub>).", 9],
+ ["Quelle est la charge électrique d’un neutron ?",
+  "Un neutron n’est pas chargé : $Q$<sub>n</sub> = 0 C.", 9],
+ ["Quelle est la valeur de la charge électrique d’un proton ?",
+  "$Q$<sub>p</sub> = 1,6 × 10<sup>−19</sup> C (un proton est chargé positivement).", 9],
+ ["Un atome est neutre : il a autant de protons que d’électrons. La charge d’un proton est $Q$<sub>p</sub> = 1,6 × 10<sup>−19</sup> C. En déduire la valeur de la charge d’un électron.",
+  "$Q$<sub>e</sub> = −1,6 × 10<sup>−19</sup> C.", "9 et 23"],
+ ["Donner la composition (nombre de protons, de neutrons et d’électrons) de l’atome de carbone 13, de symbole " + NUC("13","6","C") + ".",
+  "6 protons, 7 neutrons et 6 électrons.", "9 et 23"],
+ ["Pourquoi la masse d’un atome provient-elle essentiellement de la masse de son noyau ?",
+  "Parce que la masse des électrons est négligeable devant celle des nucléons.", 10],
+ ["Exprimer la masse d’un atome $m$<sub>atome</sub> en fonction de son nombre de masse $A$ et de la masse d’un nucléon $m$<sub>nucléon</sub>.",
+  "$m$<sub>atome</sub> = $A$ · $m$<sub>nucléon</sub>.", 10],
+ ["Comment appelle-t-on l’ensemble des atomes dont le noyau compte un nombre donné de protons ?",
+  "Un élément chimique.", 10],
+ ["Quelle grandeur caractérise l’élément chimique auquel appartient un atome ?",
+  "Son numéro atomique $Z$ (nombre de protons de son noyau).", 10],
+ ["Deux atomes d’un même élément chimique peuvent-ils avoir des nombres de neutrons différents ?",
+  "Oui : ils ont le même nombre de protons $Z$, mais peuvent compter un nombre variable de neutrons dans leur noyau.", 10],
+ ["Comment appelle-t-on le tableau dans lequel sont rassemblés les éléments chimiques ?",
+  "Le tableau périodique des éléments.", 10],
+ ["Le symbole d’un élément chimique est composé d’une ou de deux lettres. Si le symbole en compte deux, laquelle s’écrit en majuscule ?",
+  "La première (par exemple : Cl pour le chlore), la deuxième étant en minuscule.", 10],
+ ["Les écritures Cl (lettre C suivie d’un L minuscule) et CI (lettre C suivie d’un i majuscule) désignent-elles la même entité ? Justifier.",
+  "Non : Cl est un atome de chlore, alors que CI est un atome de carbone et un atome d’iode.", "10 et 23"],
+ ["Les noyaux " + NUC("14","7","N") + " et " + NUC("13","7","N") + " font-ils partie du même élément chimique ? Justifier.",
+  "Oui : ils ont le même numéro atomique $Z$ = 7 (azote).", "10 et 23"],
+ ["Donner le nombre de protons et le nombre de neutrons du noyau " + NUC("14","7","N") + ".",
+  "7 protons et 7 neutrons ($N$ = $A$ − $Z$ = 14 − 7).", 10],
+ ["Un atome est électriquement neutre. Que peut-on dire de son nombre d’électrons par rapport à son nombre de protons ?",
+  "Il est constitué d’autant d’électrons que de protons.", 11],
+ ["Donner le nombre de protons et le nombre d’électrons de l’ion H<sup>+</sup>.",
+  "1 proton et aucun électron.", "11 et 23"],
+ ["Donner le nombre de protons et le nombre d’électrons de l’ion H<sup>−</sup>.",
+  "1 proton et 2 électrons.", "11 et 23"],
+ ["Exprimer la charge d’un électron $Q$<sub>e</sub> en fonction de la charge élémentaire $e$.",
+  "$Q$<sub>e</sub> = −$e$.", 11],
+ ["Quelle est la valeur de la masse d’un électron $m$<sub>e</sub> ?",
+  "$m$<sub>e</sub> = 9,11 × 10<sup>−31</sup> kg, négligeable devant la masse du noyau.", 11],
+ ["Donner l’ordre de grandeur de la masse d’un électron.",
+  "10<sup>−30</sup> kg.", "11 et 23"],
+ ["Comparer la masse d’un électron ($m$<sub>e</sub> = 9,11 × 10<sup>−31</sup> kg) à celle d’un proton ($m$<sub>p</sub> ≈ 10<sup>−27</sup> kg).",
+  "$m$<sub>p</sub> / $m$<sub>e</sub> ≈ 10<sup>3</sup> : l’électron est environ mille fois plus léger que le proton.", "11 et 23"],
+ ["Dans quoi les électrons d’un atome tournent-ils autour du noyau, ces ensembles étant numérotés par un numéro $n$ ?",
+  "Les orbitales atomiques.", 12],
+ ["Comment appelle-t-on un ensemble d’orbitales atomiques de même niveau $n$ ?",
+  "Une couche.", 12],
+ ["Combien d’électrons l’orbitale 1s peut-elle contenir ?",
+  "2 électrons.", 12],
+ ["Combien d’électrons l’orbitale 2s peut-elle contenir ?",
+  "2 électrons.", 12],
+ ["Combien d’électrons l’orbitale 2p peut-elle contenir ?",
+  "6 électrons.", 12],
+ ["Quelles sont les orbitales de numéro $n$ = 2 ?",
+  "Les orbitales 2s et 2p.", 12],
+ ["Qu’indique-t-on lorsqu’on donne la configuration électronique d’un atome ?",
+  "La répartition des électrons sur chaque orbitale.", 12],
+ ["Pour les trois premières lignes de la classification, dans quel ordre les orbitales se remplissent-elles ?",
+  "1s, puis 2s, puis 2p, puis 3s, puis 3p, puis 3d (sauf exceptions, hors programme).", 12],
+ ["Donner la configuration électronique de l’aluminium ($Z$ = 13).",
+  "1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> 3s<sup>2</sup> 3p<sup>1</sup>.", "12 et 23"],
+ ["Les électrons d’un atome neutre sont répartis sur trois couches : 2 électrons sur la première, 8 sur la deuxième et 7 sur la troisième. Identifier cet atome à l’aide de la classification des 20 premiers éléments chimiques.",
+  "2 + 8 + 7 = 17 électrons, donc $Z$ = 17 : c’est l’atome de chlore.", "12 et 23"],
+ ["Quelle propriété chimique est commune à tous les gaz rares (ou gaz nobles) ?",
+  "Ils sont inertes chimiquement : ils ne participent à aucune réaction chimique.", 13],
+ ["Donner la configuration électronique des trois premiers gaz rares : l’hélium, le néon et l’argon.",
+  "He : 1s<sup>2</sup> ; Ne : 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> ; Ar : 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> 3s<sup>2</sup> 3p<sup>6</sup>.", "13 et 23"],
+ ["Énoncer la règle de stabilité.",
+  "Au cours de leurs transformations chimiques, les atomes et les ions évoluent de façon à avoir une configuration électronique plus stable, similaire à celle du gaz rare le plus proche d’eux dans le tableau périodique des éléments.", 13],
+ ["L’atome de fluor a pour configuration électronique 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>5</sup>. Peut-il gagner en stabilité ou est-il inerte chimiquement ? Justifier.",
+  "Sa configuration est différente de celle d’un gaz rare : il peut gagner en stabilité (en gagnant un électron).", "13 et 23"],
+ ["Combien d’atomes un ion monoatomique contient-il ?",
+  "Un seul atome.", 14],
+ ["L’ion Cl<sup>−</sup> est-il un ion monoatomique ?",
+  "Oui : il ne contient qu’un atome.", "14 et 23"],
+ ["L’ion NH<sub>4</sub><sup>+</sup> est-il un ion monoatomique ?",
+  "Non : il contient cinq atomes.", "14 et 23"],
+ ["Comment un atome se transforme-t-il en ion monoatomique ?",
+  "Il perd ou gagne un ou plusieurs électrons.", 14],
+ ["Dans quel but les atomes se transforment-ils en ions monoatomiques au cours d’une transformation chimique ?",
+  "Pour respecter la règle de stabilité.", 14],
+ ["L’atome de fluor ($Z$ = 9) a pour configuration électronique 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>5</sup>. Donner l’ion monoatomique qu’il forme pour devenir inerte chimiquement.",
+  "L’ion F<sup>−</sup> : en gagnant un électron, le fluor prend la configuration du néon.", "14 et 23"],
+ ["L’atome de chlore ($Z$ = 17) a pour configuration électronique 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> 3s<sup>2</sup> 3p<sup>5</sup>. Donner l’ion monoatomique qu’il forme pour devenir inerte chimiquement.",
+  "L’ion Cl<sup>−</sup> : en gagnant un électron, le chlore prend la configuration de l’argon.", "14 et 23"],
+ ["Dans quel ordre les éléments chimiques sont-ils classés dans la classification périodique ?",
+  "Par numéro atomique $Z$ croissant.", 14],
+ ["Comment appelle-t-on une ligne de la classification périodique ?",
+  "Une période.", 14],
+ ["Comment appelle-t-on une colonne de la classification périodique ?",
+  "Une famille chimique.", 14],
+ ["Que peut-on dire du nombre d’électrons sur la couche externe des éléments d’une même famille chimique ?",
+  "Ils ont le même nombre d’électrons sur leur couche externe.", 14],
+ ["Que peut-on dire du nombre de couches occupées par les électrons des éléments d’une même période ?",
+  "Ils ont le même nombre de couches occupées.", 14],
+ ["Comment appelle-t-on la couche externe d’un atome ?",
+  "La couche de valence.", 14],
+ ["Comment appelle-t-on la liaison qui met en commun deux électrons partagés par deux atomes ?",
+  "Une liaison covalente.", 15],
+ ["Dans la molécule H<sub>2</sub>, la liaison covalente met en commun deux électrons partagés par les deux atomes d’hydrogène. Combien d’électrons chaque atome d’hydrogène apporte-t-il à cette liaison ?",
+  "Un électron chacun.", "15 et 23"],
+ ["Que représente-t-on dans une représentation de Lewis, en plus des symboles des atomes ?",
+  "Tous les électrons de valence, appariés sous forme de doublets.", 15],
+ ["Dans une représentation de Lewis, comment appelle-t-on un doublet qui correspond à une liaison covalente ?",
+  "Un doublet liant.", 15],
+ ["Dans une représentation de Lewis, comment appelle-t-on un doublet qui ne participe pas à une liaison ?",
+  "Un doublet non liant.", 15],
+ ["Légender le schéma de Lewis de la molécule d’eau H<sub>2</sub>O : citer les doublets qui entourent l’atome d’oxygène.",
+  "Deux doublets liants (les liaisons O–H) et deux doublets non liants sur l’oxygène.", "15 et 23"],
+ ["Quel est l’effet de la liaison covalente entre deux atomes sur leur couche de valence ?",
+  "Les deux électrons qui forment la liaison complètent la couche de valence de chacun des deux atomes, ce qui les stabilise.", 15],
+ ["Dans le chlorure d’hydrogène, expliquer comment l’hydrogène gagne en stabilité lors de la formation de la liaison avec le chlore.",
+  "L’hydrogène a alors 2 électrons, comme l’hélium.", "15 et 23"],
+ ["Dans le chlorure d’hydrogène, expliquer comment le chlore gagne en stabilité lors de la formation de la liaison avec l’hydrogène.",
+  "Le chlore a alors 8 électrons sur sa couche externe, comme l’argon.", "15 et 23"],
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Éléments chimiques, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>
