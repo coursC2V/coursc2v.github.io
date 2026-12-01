@@ -54,9 +54,9 @@
 
   <section id="accueil" class="carte">
     <ul class="regles">
-      <li>20 questions tirées au sort parmi 128.</li>
-      <li>30 secondes par question.</li>
-      <li>1 point par bonne réponse, aucun point retiré : note sur 20.</li>
+      <li>10 questions tirées au sort parmi 128.</li>
+      <li>10 minutes pour l'ensemble du QCM.</li>
+      <li>1 point par bonne réponse, aucun point retiré : note sur 10.</li>
     </ul>
     <p><button class="principal" id="commencer">Commencer</button></p>
   </section>
@@ -74,6 +74,7 @@
   <section id="fin" class="carte cache">
     <p>Note obtenue&nbsp;:</p>
     <p class="note" id="note"></p>
+    <p id="temps"></p>
     <button class="principal" id="rejouer">Rejouer</button>
   </section>
 </main>
@@ -1618,7 +1619,7 @@ const BANQUE = [
 }
 ];
 const ELEMENTS = [{"z": 1, "s": "H", "n": "Hydrogène", "l": 1, "c": 1}, {"z": 2, "s": "He", "n": "Hélium", "l": 1, "c": 8}, {"z": 3, "s": "Li", "n": "Lithium", "l": 2, "c": 1}, {"z": 4, "s": "Be", "n": "Béryllium", "l": 2, "c": 2}, {"z": 5, "s": "B", "n": "Bore", "l": 2, "c": 3}, {"z": 6, "s": "C", "n": "Carbone", "l": 2, "c": 4}, {"z": 7, "s": "N", "n": "Azote", "l": 2, "c": 5}, {"z": 8, "s": "O", "n": "Oxygène", "l": 2, "c": 6}, {"z": 9, "s": "F", "n": "Fluor", "l": 2, "c": 7}, {"z": 10, "s": "Ne", "n": "Néon", "l": 2, "c": 8}, {"z": 11, "s": "Na", "n": "Sodium", "l": 3, "c": 1}, {"z": 12, "s": "Mg", "n": "Magnésium", "l": 3, "c": 2}, {"z": 13, "s": "Al", "n": "Aluminium", "l": 3, "c": 3}, {"z": 14, "s": "Si", "n": "Silicium", "l": 3, "c": 4}, {"z": 15, "s": "P", "n": "Phosphore", "l": 3, "c": 5}, {"z": 16, "s": "S", "n": "Soufre", "l": 3, "c": 6}, {"z": 17, "s": "Cl", "n": "Chlore", "l": 3, "c": 7}, {"z": 18, "s": "Ar", "n": "Argon", "l": 3, "c": 8}, {"z": 19, "s": "K", "n": "Potassium", "l": 4, "c": 1}, {"z": 20, "s": "Ca", "n": "Calcium", "l": 4, "c": 2}];
-const NB_QUESTIONS = 20, NB_PIEGES = 4, DUREE = 30;
+const NB_QUESTIONS = 10, NB_PIEGES = 2, DUREE = 600;
 const AUCUNE = "Aucune des propositions";
 
 const $ = id => document.getElementById(id);
@@ -1634,7 +1635,7 @@ function construireClassif() {
 }
 construireClassif();
 
-let tirage = [], rang = 0, score = 0, minuteur = null, debut = 0, repondu = false;
+let tirage = [], rang = 0, score = 0, minuteur = null, debut = 0, repondu = false, termine = false;
 
 function tirer() {
   const pieges = melange(BANQUE.filter(b => b.p)).slice(0, NB_PIEGES);
@@ -1643,8 +1644,10 @@ function tirer() {
 }
 
 function commencer() {
-  tirage = tirer(); rang = 0; score = 0;
+  tirage = tirer(); rang = 0; score = 0; termine = false;
   $("accueil").classList.add("cache"); $("fin").classList.add("cache"); $("jeu").classList.remove("cache");
+  debut = Date.now(); majChrono();
+  clearInterval(minuteur); minuteur = setInterval(majChrono, 200);
   afficher();
 }
 
@@ -1665,28 +1668,27 @@ function afficher() {
     bt.addEventListener("click", () => repondre(bt));
     zone.appendChild(bt);
   });
-  debut = Date.now(); majChrono();
-  clearInterval(minuteur); minuteur = setInterval(majChrono, 100);
 }
 
 function majChrono() {
   const reste = Math.max(0, DUREE - (Date.now() - debut) / 1000);
-  $("chrono").textContent = Math.ceil(reste) + " s";
-  $("chrono").classList.toggle("urgent", reste <= 5);
+  const t = Math.ceil(reste);
+  $("chrono").textContent = Math.floor(t / 60) + " min " + String(t % 60).padStart(2, "0") + " s";
+  $("chrono").classList.toggle("urgent", reste <= 60);
   $("jauge").style.width = (100 * reste / DUREE) + "%";
-  if (reste <= 0) repondre(null);
+  if (reste <= 0 && !termine) finir(true);
 }
 
 function repondre(bt) {
   if (repondu) return;
-  repondu = true; clearInterval(minuteur);
+  repondu = true;
   const boutons = Array.from($("choix").children);
   boutons.forEach(x => { x.disabled = true; if (x.dataset.juste === "1") x.classList.add("juste"); });
   const v = $("verdict");
   if (bt && bt.dataset.juste === "1") { score++; v.textContent = "Bonne réponse."; v.classList.add("juste"); }
   else {
     if (bt) bt.classList.add("faux");
-    v.textContent = bt ? "Mauvaise réponse." : "Temps écoulé.";
+    v.textContent = "Mauvaise réponse.";
     v.classList.add("faux");
   }
   const s = $("suivante");
@@ -1694,11 +1696,18 @@ function repondre(bt) {
   s.classList.remove("cache"); s.focus();
 }
 
+function finir(tempsEcoule) {
+  if (termine) return;
+  termine = true; clearInterval(minuteur);
+  $("jeu").classList.add("cache"); $("fin").classList.remove("cache");
+  $("note").textContent = score + " / 10";
+  $("temps").textContent = tempsEcoule ? "Temps écoulé : les questions sans réponse ne rapportent aucun point." : "";
+}
+
 function suivante() {
   rang++;
   if (rang < NB_QUESTIONS) { afficher(); return; }
-  $("jeu").classList.add("cache"); $("fin").classList.remove("cache");
-  $("note").textContent = score + " / 20";
+  finir(false);
 }
 
 $("commencer").addEventListener("click", commencer);

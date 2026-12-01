@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mécanique – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Mécanique – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+// Vecteur : flèche au-dessus
+const V = s => '<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1;vertical-align:middle"><span style="font-size:.7em;line-height:.9">→</span><span>'+s+'</span></span>';
+
+const cards = [
+
+ /* ===== Leçon I – Décrire le mouvement d’un point (p. 5-6) ===== */
+ ["Comment appelle-t-on le domaine de la physique qui étudie les mouvements, les déformations et leurs causes ?", "La mécanique.", 5],
+ ["En mécanique, comment appelle-t-on l’objet que l’on étudie ?", "Le système.", 5],
+ ["En mécanique, comment appelle-t-on un objet qui sert de référence pour le temps (on imagine une horloge) et pour les distances ?", "Un référentiel.", 5],
+ ["Qu’imagine-t-on dans un référentiel pour repérer les distances ?", "Un repère (O, $x$, $y$, $z$).", 5],
+ ["Comment appelle-t-on le référentiel dans lequel on se place pour les expériences à la surface de la Terre ?", "Le référentiel terrestre.", 5],
+ ["Dans le référentiel terrestre, par rapport à quoi étudie-t-on le mouvement des systèmes ?", "Par rapport au sol.", 5],
+ ["En physique classique, le temps dépend-il du référentiel étudié ?", "Non : en physique classique, le temps est absolu, il ne dépend pas du référentiel étudié.", 5],
+ ["Pour caractériser le mouvement d’un point, un adjectif indique la forme de la trajectoire. Que précise l’autre adjectif ?", "La façon dont la vitesse évolue (accéléré, ralenti ou uniforme).", 6],
+ ["Comment appelle-t-on un mouvement dont la trajectoire est une droite ?", "Un mouvement rectiligne.", 6],
+ ["Comment appelle-t-on un mouvement dont la trajectoire est un cercle ?", "Un mouvement circulaire.", 6],
+ ["Comment appelle-t-on un mouvement dont la trajectoire est une courbe quelconque ?", "Un mouvement curviligne.", 6],
+ ["Comment appelle-t-on un mouvement pendant lequel la vitesse augmente ?", "Un mouvement accéléré.", 6],
+ ["Comment appelle-t-on un mouvement pendant lequel la vitesse diminue ?", "Un mouvement ralenti.", 6],
+ ["Comment appelle-t-on un mouvement pendant lequel la vitesse est constante ?", "Un mouvement uniforme.", 6],
+ ["Que dit-on d’un objet immobile dans le référentiel choisi ?", "Qu’il est au repos.", 6],
+ ["Le mouvement d’un objet dépend-il du référentiel choisi ?", "Oui : le mouvement d’un objet est relatif, il dépend du référentiel choisi.", 6],
+ ["La vitesse d’un système dépend-elle du référentiel ?", "Oui, la vitesse dépend du référentiel.", 6],
+ ["Dans un référentiel donné, un système parcourt une distance $d$ pendant une durée Δ$t$. Quelle est l’expression de sa vitesse moyenne $v$ en fonction de $d$ et Δ$t$ ?", EQ("$v$ = " + F("$d$", "Δ$t$")), 6],
+ ["Un point a une trajectoire circulaire et sa vitesse diminue. Comment caractérise-t-on son mouvement avec les deux adjectifs ?", "Circulaire (forme de la trajectoire) et ralenti (évolution de la vitesse) : c’est un mouvement circulaire ralenti.", 6],
+ ["Un point a une trajectoire en forme de courbe quelconque et une vitesse constante. Comment caractérise-t-on son mouvement avec les deux adjectifs ?", "Curviligne (courbe quelconque) et uniforme (vitesse constante) : c’est un mouvement curviligne uniforme.", 6],
+ ["Dans un tramway qui avance, un personnage se déplace dans le même sens que le tramway. Dans le référentiel terrestre, comment sa vitesse se compare-t-elle à celle du tramway ?", "Il avance plus vite que le tramway.", "6 et 29"],
+ ["Dans un tramway qui avance, un personnage se déplace dans le même sens que le tramway. Comment pourrait-il être immobile dans le référentiel terrestre ?", "En marchant en sens inverse du tramway, à la même vitesse que lui.", "6 et 29"],
+
+ /* ===== Leçon II – Vecteur déplacement (p. 7) ===== */
+ ["Comment appelle-t-on le vecteur qui relie deux positions successives $M$<sub>i</sub> et $M$<sub>i+1</sub> d’un système ponctuel, et comment le note-t-on ($i$ étant le compteur de position) ?", "Le vecteur déplacement, noté " + V("$M$<sub>i</sub>$M$<sub>i+1</sub>") + ".", 7],
+
+ /* ===== Leçon III – Le vecteur vitesse (p. 9) ===== */
+ ["Quelle est l’expression du vecteur vitesse " + V("$v$<sub>i</sub>") + " d’un système au point $M$<sub>i</sub> en fonction du vecteur déplacement " + V("$M$<sub>i</sub>$M$<sub>i+1</sub>") + " et de Δ$t$ ?", EQ(V("$v$<sub>i</sub>") + " = " + F(V("$M$<sub>i</sub>$M$<sub>i+1</sub>"), "Δ$t$")), 9],
+ ["Que peut-on dire de la direction du vecteur vitesse d’un système au point $M$<sub>i</sub> par rapport à celle du vecteur déplacement " + V("$M$<sub>i</sub>$M$<sub>i+1</sub>") + " ?", "Le vecteur vitesse est une flèche parallèle au vecteur déplacement.", 9],
+ ["Quelle est l’expression approchée de la valeur ‖" + V("$v$<sub>i</sub>") + "‖ de la vitesse au point $M$<sub>i</sub> en fonction de la longueur $M$<sub>i</sub>$M$<sub>i+1</sub> et de Δ$t$ ?", EQ("‖" + V("$v$<sub>i</sub>") + "‖ = " + F("$M$<sub>i</sub>$M$<sub>i+1</sub>", "Δ$t$")), 9],
+ ["Pour calculer la vitesse au point $M$<sub>i</sub> entre deux points successifs, quelle est l’expression de la durée Δ$t$ en fonction de $t$<sub>i</sub> et $t$<sub>i+1</sub> ?", EQ("Δ$t$ = $t$<sub>i+1</sub> − $t$<sub>i</sub>") + "C’est la durée pour passer d’un point à l’autre.", 9],
+
+ /* ===== Leçon IV – Le mouvement rectiligne uniforme (p. 11-12) ===== */
+ ["Quelles sont la trajectoire et la vitesse d’un système en mouvement rectiligne uniforme ?", "Sa trajectoire est rectiligne (une droite) et sa vitesse est uniforme (constante).", 11],
+ ["Comment est la vitesse d’un système en mouvement uniforme en différents points du trajet ?", "Elle est constante : la vitesse est la même en tout point du trajet.", 11],
+ ["Pour un système en mouvement uniforme, comment la distance parcourue varie-t-elle avec la durée du parcours ?", "Elle lui est proportionnelle.", 11],
+ ["Pour un système en mouvement uniforme, quelle grandeur obtient-on en divisant la distance parcourue $d$ par la durée du parcours Δ$t$ ?", "Une constante, qui s’appelle la vitesse : $d$ / Δ$t$ = $v$.", 11],
+ ["Dans un mouvement rectiligne uniforme, avec des positions relevées à intervalles de temps égaux, comment sont placées les positions successives ?", "Elles sont alignées et séparées d’une distance constante.", 12],
+ ["Dans un mouvement rectiligne uniforme, avec des positions relevées à intervalles de temps égaux, que peut-on dire de tous les vecteurs déplacement " + V("$M$<sub>i</sub>$M$<sub>i+1</sub>") + " ?", "Ils sont tous égaux.", 12],
+ ["Dans un mouvement rectiligne uniforme, avec des positions relevées à intervalles de temps égaux, que peut-on dire de tous les vecteurs vitesse " + V("$v$<sub>i</sub>") + " ?", "Ils sont tous égaux.", 12],
+ ["Dans un mouvement rectiligne uniforme, quelle est l’expression de la valeur ‖" + V("$v$<sub>i</sub>") + "‖ des vecteurs vitesse en fonction de la distance parcourue $d$ et de la durée Δ$t$ ?", EQ("‖" + V("$v$<sub>i</sub>") + "‖ = $v$ = " + F("$d$", "Δ$t$")) + "Leur longueur est égale à la vitesse moyenne sur l’ensemble du trajet.", 12],
+ ["Les positions successives d’un système, relevées à intervalles de temps égaux, sont alignées et séparées d’une distance constante. Comment caractérise-t-on son mouvement ?", "C’est un mouvement rectiligne uniforme.", 12],
+
+ /* ===== Leçon V – Le modèle des actions mécaniques (p. 13-14) ===== */
+ ["Entre deux objets, dans quels cas parle-t-on d’action mécanique ?", "Quand ces deux objets agissent l’un sur l’autre de façon mécanique : soit l’un au moins des deux est déformé, soit le mouvement de l’un au moins des deux est modifié.", 13],
+ ["Quel outil permet de faire le bilan des actions mécaniques qui s’exercent sur un système ?", "Un diagramme d’interactions.", 13],
+ ["Quelle condition caractérise une action de contact ?", "Elle nécessite le contact entre les deux objets.", 13],
+ ["Comment appelle-t-on une action mécanique qui s’exerce entre deux objets sans qu’ils soient en contact ?", "Une action à distance.", 13],
+ ["Une grimpeuse est suspendue à une corde, en contact avec une paroi rocheuse. Parmi la Terre, la corde et la paroi rocheuse, laquelle exerce sur la grimpeuse une action à distance ?", "La Terre. La corde et la paroi rocheuse exercent des actions de contact.", "13 et 29"],
+ ["Comment appelle-t-on le vecteur qui modélise l’action mécanique d’un objet $A$ sur un objet $B$, et comment le note-t-on ?", "Un vecteur force, noté " + V("$F$<sub>A/B</sub>") + ".", 14],
+ ["Quelles sont les 4 caractéristiques d’un vecteur force ?", "Le point d’application, la direction, le sens et la longueur (ou intensité, ou norme).", 14],
+ ["Que désigne le point d’application d’un vecteur force ?", "Le point où commence la flèche.", 14],
+ ["Dans quelle unité s’exprime la longueur (intensité, norme) d’un vecteur force ?", "En newtons (N).", 14],
+ ["Quelle différence y a-t-il entre l’écriture " + V("$F$<sub>A/B</sub>") + " et l’écriture $F$<sub>A/B</sub> ?", V("$F$<sub>A/B</sub>") + " est le vecteur force de $A$ sur $B$ ; $F$<sub>A/B</sub> est sa longueur (intensité, norme), en newtons (N). Il ne faut pas confondre les deux écritures.", 14],
+ ["Quelle loi de Newton correspond au principe des actions réciproques ?", "La troisième loi de Newton.", 14],
+ ["Quelle est l’expression du vecteur force " + V("$F$<sub>B/A</sub>") + " exercé par un corps $B$ sur un corps $A$ en fonction du vecteur force " + V("$F$<sub>A/B</sub>") + " exercé par $A$ sur $B$ (principe des actions réciproques) ?", EQ(V("$F$<sub>B/A</sub>") + " = −" + V("$F$<sub>A/B</sub>")), 14],
+ ["Un corps $A$ exerce une force sur un corps $B$. Comment sont l’intensité, la direction et le sens de la force exercée par $B$ sur $A$, par rapport à ceux de la force exercée par $A$ sur $B$ ?", "Même intensité, même direction, mais sens opposé.", 14],
+ ["Une pomme est accrochée à un dynamomètre et à l’équilibre, le dynamomètre indique environ 2 N. Quelle force est mesurée ?", "La force exercée par la pomme sur le dynamomètre, environ 2 N ; à l’équilibre, elle a la même valeur que le poids de la pomme.", "14 et 29"],
+ ["À force de pousser sur un canapé, un homme le met en mouvement. Parmi la force du canapé sur l’homme et la force de l’homme sur le canapé, laquelle est la « plus forte » ?", "Aucune : les deux forces ont la même intensité (principe des actions réciproques).", "14 et 29"],
+
+ /* ===== Leçon VI – Le principe d’inertie et sa contraposée (p. 15-16) ===== */
+ ["Dans un référentiel galiléen, les forces qui s’exercent sur un système se compensent. Quels sont les deux mouvements possibles du système (principe d’inertie) ?", "Soit le système est au repos, soit son mouvement est rectiligne uniforme.", 15],
+ ["Quelle est l’expression traduisant que les forces " + V("$F$<sub>1</sub>") + ", " + V("$F$<sub>2</sub>") + ", " + V("$F$<sub>3</sub>") + "… qui s’exercent sur un système se compensent ?", EQ(V("$F$<sub>1</sub>") + " + " + V("$F$<sub>2</sub>") + " + " + V("$F$<sub>3</sub>") + " + … = " + V("0")) + "La somme vectorielle des forces est le vecteur nul.", 15],
+ ["Dans un référentiel galiléen, un système est au repos ou son mouvement est rectiligne uniforme. Que peut-on dire des forces qui s’exercent sur lui (réciproque du principe d’inertie) ?", "Elles se compensent : " + V("$F$<sub>1</sub>") + " + " + V("$F$<sub>2</sub>") + " + " + V("$F$<sub>3</sub>") + " + … = " + V("0") + ".", 15],
+ ["Un LEGO cosmonaute est perdu dans un référentiel imaginaire, loin de toute planète et de toute étoile. Un vaisseau spatial passe à côté de lui sans le perturber. Quels sont les deux mouvements possibles du LEGO dans le référentiel du vaisseau ?", "Il est au repos, ou en mouvement rectiligne uniforme.", "15 et 29"],
+ ["Une trousse est au repos dans le référentiel terrestre. Les forces qui s’exercent sur elle se compensent-elles ?", "Oui : la trousse est au repos dans le référentiel terrestre, donc les forces qui s’exercent sur elle se compensent.", "15 et 29"],
+ ["Dans un référentiel galiléen, les forces qui s’exercent sur un système ne se compensent pas. Quels mouvements sont impossibles pour ce système (contraposée du principe d’inertie) ?", "Le système ne peut être ni au repos, ni en mouvement rectiligne uniforme.", 16],
+ ["Comment appelle-t-on l’énoncé : « dans un référentiel galiléen, si les forces qui s’exercent sur un système ne se compensent pas, alors le système ne peut être ni au repos, ni en mouvement rectiligne uniforme » ?", "La contraposée du principe d’inertie.", 16],
+ ["Un gymnaste est immobile, suspendu à deux anneaux. Que peut-on dire des forces qui s’exercent sur lui (son poids et les actions des deux anneaux) ?", "Elles se compensent.", "16 et 29"],
+ ["Le mouvement de la Lune autour de la Terre est circulaire. Les forces qui s’exercent sur la Lune se compensent-elles ?", "Non : le mouvement de la Lune autour de la Terre est circulaire ; si les forces se compensaient, il serait rectiligne uniforme.", "16 et 29"],
+ ["Si les forces qui s’exercent sur la Lune se compensaient, quel serait son mouvement ?", "Un mouvement rectiligne uniforme.", "16 et 29"],
+ ["Dans un référentiel galiléen, un système a un mouvement circulaire uniforme. Les forces qui s’exercent sur lui se compensent-elles ?", "Non : son mouvement n’est ni un repos, ni un mouvement rectiligne uniforme, donc les forces ne se compensent pas (contraposée du principe d’inertie).", 16],
+
+ /* ===== Leçon VII – La gravitation universelle (p. 17) ===== */
+ ["Pour quels types de corps la loi de la gravitation universelle s’applique-t-elle ?", "Pour des corps ponctuels, ou à répartition sphérique de masse.", 17],
+ ["Dans la loi de la gravitation universelle, quel est le point d’application des forces d’attraction entre deux corps $A$ et $B$ ?", "Le centre des corps.", 17],
+ ["Dans la loi de la gravitation universelle, quelle est la direction des forces d’attraction entre deux corps $A$ et $B$ ?", "La droite ($AB$).", 17],
+ ["Dans la loi de la gravitation universelle, quel est le sens des forces exercées entre deux corps $A$ et $B$ ?", "Ce sont des forces attractives.", 17],
+ ["Deux corps ponctuels $A$ et $B$, de masses $m$<sub>A</sub> et $m$<sub>B</sub>, sont séparés d’une distance $AB$. Quelle est l’expression de la longueur $F$<sub>A/B</sub> de la force de gravitation exercée par $A$ sur $B$ en fonction de $G$, $m$<sub>A</sub>, $m$<sub>B</sub> et $AB$ ?", EQ("$F$<sub>A/B</sub> = $F$<sub>B/A</sub> = $G$ · " + F("$m$<sub>A</sub> · $m$<sub>B</sub>", "$AB$<sup>2</sup>")), 17],
+ ["Dans l’expression vectorielle de la force de gravitation " + V("$F$<sub>A/B</sub>") + " = $G$ · " + F("$m$<sub>A</sub> · $m$<sub>B</sub>", "$AB$<sup>2</sup>") + " · " + V("$u$<sub>BA</sub>") + ", que représente " + V("$u$<sub>BA</sub>") + " ?", "Un vecteur unitaire (de longueur 1) dirigé de $B$ vers $A$.", 17],
+ ["Comment s’appelle la force de gravitation qu’exerce une planète sur les objets à sa surface ?", "Le poids.", 17],
+ ["Quelle est l’expression du poids " + V("$P$") + " d’un objet de masse $m$ en fonction de $m$ et de l’intensité de la pesanteur " + V("$g$") + " ?", EQ(V("$P$") + " = $m$ · " + V("$g$")), 17],
+ ["Quel est le point d’application du poids d’un système ?", "Le centre de gravité du système.", 17],
+ ["Quelles sont la direction et le sens du poids d’un système ?", "La direction est verticale, le sens est vers le bas.", 17],
+ ["Quelle est l’expression de la longueur $P$ du poids d’un système de masse $m$ en fonction de $m$ et de l’intensité de la pesanteur $g$ ?", EQ("$P$ = $m$ · $g$"), 17],
+ ["Quelle est l’expression de l’intensité de la pesanteur $g$ à la surface d’une planète en fonction de $G$, de la masse $m$<sub>planète</sub> et du rayon $R$<sub>planète</sub> de la planète ?", EQ("$g$ = $G$ · " + F("$m$<sub>planète</sub>", "$R$<sub>planète</sub><sup>2</sup>")), 17],
+ ["Quelle est l’expression vectorielle du poids " + V("$P$") + " en fonction de $m$, de $g$<sub>planète</sub> et du vecteur unitaire " + V("$k$") + " vertical, dirigé vers le haut ?", EQ(V("$P$") + " = −$m$ · $g$<sub>planète</sub> · " + V("$k$")), 17],
+
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Mécanique, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>
