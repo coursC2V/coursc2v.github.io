@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Électricité – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Électricité – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+const cards = [
+["Dans un circuit électrique fait d'une pile, d'une lampe et d'un moteur, quel dipôle joue le rôle de générateur ?", "La pile : c'est elle qui fait bouger l'électricité dans le circuit.", 5],
+["Dans un circuit électrique, comment appelle-t-on les dipôles, comme une lampe ou un moteur, qui transforment en une autre forme le travail électrique reçu ?", "Des dipôles récepteurs.", 5],
+["En quelle forme d'énergie un moteur, dipôle récepteur, transforme-t-il le travail électrique qu'il reçoit ?", "En travail (énergie) mécanique.", 5],
+["En quelle forme une lampe, dipôle récepteur, transforme-t-elle le travail électrique qu'elle reçoit ?", "En rayonnement lumineux (lumière).", 5],
+["Dans un schéma électrique, quel dipôle est représenté par un cercle barré d'une croix ?", "Une lampe.", "5 et 41"],
+["Dans un schéma électrique, quel dipôle est représenté par un cercle contenant la lettre M ?", "Un moteur.", "5 et 41"],
+["Dans le symbole d'une pile, formé de deux traits parallèles, de quel côté se trouve le grand trait ?", "Du côté du pôle + .", "5 et 41"],
+["Comment appelle-t-on les deux endroits d'un composant où l'on connecte les fils électriques ?", "Les pôles (d'où le nom de dipôle, « di » voulant dire deux).", 6],
+["Quels noms portent les deux pôles d'un générateur continu ?", "+ (pôle positif) et − (pôle négatif).", 6],
+["Quel est l'effet d'un résistor sur le courant dans la branche où il est installé ?", "Il atténue la valeur du courant électrique.", 6],
+["Par quelle forme géométrique schématise-t-on un résistor ?", "Par un rectangle, avec parfois la valeur de sa résistance en ohms (Ω) écrite à l'intérieur.", 6],
+["Dans un circuit à plusieurs mailles, comment appelle-t-on un point situé au croisement de branches ?", "Un nœud.", 7],
+["Comment appelle-t-on la portion de circuit contenue entre deux nœuds ?", "Une branche.", 7],
+["Un circuit est formé d'une pile et de deux lampes, chacun des trois dipôles étant dans sa propre branche. Combien ce circuit compte-t-il de branches ?", "Trois branches.", 7],
+["À quelle condition des dipôles sont-ils dits en série ?", "Quand ils sont dans la même branche.", 7],
+["À quelle condition deux dipôles sont-ils dits en dérivation ?", "Quand les pôles du premier sont reliés aux pôles du second.", 8],
+["Les pôles d'une pile sont reliés aux deux nœuds A et B, auxquels sont aussi reliés les pôles de deux lampes. Comment la pile est-elle branchée par rapport aux lampes ?", "En dérivation : ses pôles sont reliés aux mêmes nœuds A et B que ceux des lampes.", "8 et 41"],
+["Comment appelle-t-on une matière, comme le cuivre, qui se laisse traverser par le courant électrique sans trop le ralentir ?", "Un conducteur.", 9],
+["Comment appelle-t-on une matière, comme la gaine en plastique d'un fil, qui empêche qu'un courant électrique apparaisse en son sein ?", "Une matière isolante.", 9],
+["Comment définit-on le courant électrique dans les fils ?", "C'est le mouvement d'ensemble des électrons contenus dans les fils électriques, sous l'effet de la force électrique du générateur.", 9],
+["D'où proviennent les électrons qui bougent dans les fils lorsqu'il y a un courant électrique ?", "Des atomes de cuivre des fils eux-mêmes : le générateur ne fournit pas les électrons, il les met en mouvement.", "10 et 41"],
+["Quelle grandeur, notée $I$, correspond au débit d'électrons qui traversent un fil à un moment donné ?", "L'intensité du courant électrique.", 10],
+["Comment représente-t-on l'intensité $I$ du courant sur un schéma électrique ?", "Par une flèche dessinée sur le fil.", 10],
+["Par convention, de quel pôle vers quel pôle du générateur le courant circule-t-il ?", "Du pôle + vers le pôle −.", 10],
+["Comment l'intensité du courant varie-t-elle d'un point à l'autre dans un circuit à une seule maille ?", "Elle ne varie pas : l'intensité est la même partout (loi de l'unicité de l'intensité).", 11],
+["Sur un circuit à une maille, on mesure $I$ = 0,1 A à la sortie + du générateur. Le courant traverse ensuite une résistance. Comment l'intensité a-t-elle varié après la résistance ?", "Elle n'a pas varié : elle vaut toujours 0,1 A (unicité de l'intensité).", "11 et 41"],
+["Comment s'appelle la loi selon laquelle la somme des intensités qui arrivent sur un nœud est égale à la somme des intensités qui en repartent ?", "La loi des nœuds.", 11],
+["Les courants d'intensités $I$<sub>1</sub> et $I$<sub>2</sub> arrivent sur un nœud ; les courants d'intensités $I$<sub>3</sub> et $I$<sub>4</sub> en repartent. Écrire la relation entre $I$<sub>1</sub>, $I$<sub>2</sub>, $I$<sub>3</sub> et $I$<sub>4</sub>.", "$I$<sub>1</sub> + $I$<sub>2</sub> = $I$<sub>3</sub> + $I$<sub>4</sub>", 11],
+["Quel appareil permet de mesurer l'intensité d'un courant électrique ?", "Un ampèremètre.", 12],
+["Comment doit-on brancher un ampèremètre pour mesurer l'intensité dans une branche ?", "En série avec les autres dipôles de la branche.", 12],
+["Dans l'analogie entre un circuit électrique et un toboggan, à quelle grandeur électrique correspond la différence de hauteur du toboggan ?", "À la tension électrique.", 15],
+["Dans l'analogie entre un circuit électrique et un toboggan, à quoi correspondent les enfants qui glissent ?", "Au courant électrique d'intensité $I$.", 15],
+["De quel côté d'un générateur le potentiel électrique est-il le plus haut ?", "Du côté du pôle + .", 15],
+["Exprimer la tension $U$<sub>AB</sub> entre deux points A et B en fonction des potentiels $V$<sub>A</sub> et $V$<sub>B</sub> de ces points.", "$U$<sub>AB</sub> = $V$<sub>A</sub> − $V$<sub>B</sub>", 15],
+["Un circuit à une maille comporte un générateur et deux résistors. Le point A est du côté du pôle + du générateur, le point C du côté du pôle − ; un résistor de 100 Ω relie A à B, un résistor de 33 Ω relie B à C. Classer du plus haut au plus bas les potentiels des points A, B et C.", "$V$<sub>A</sub> > $V$<sub>B</sub> > $V$<sub>C</sub>", "15 et 41"],
+["Comment note-t-on la tension entre les bornes d'un moteur ?", "$U$<sub>M</sub>", 16],
+["Comment note-t-on la tension entre les bornes d'un interrupteur ?", "$U$<sub>K</sub>", 16],
+["Comment note-t-on la tension entre deux points d'un même fil ?", "$U$<sub>fil</sub>", 16],
+["La tension $U$<sub>AB</sub> est représentée par une flèche. De quel point part cette flèche et à quel point arrive-t-elle ?", "Elle part de B et arrive en A : la première lettre est la pointe de la flèche.", 16],
+["Quelle est l'unité de la tension électrique ?", "Le volt (V).", 17],
+["Quel appareil permet de mesurer une tension électrique ?", "Un voltmètre (ou un multimètre réglé en voltmètre).", 17],
+["Comment doit-on brancher un voltmètre pour mesurer la tension entre deux points d'un circuit ?", "En dérivation entre ces deux points.", 17],
+["Quels noms portent les deux bornes d'un voltmètre ?", "V et COM.", 17],
+["Un circuit comporte un générateur et deux résistors $R$<sub>1</sub> et $R$<sub>2</sub> en série. Un voltmètre est branché en dérivation aux bornes de $R$<sub>2</sub>, sa borne COM du côté du pôle − du générateur. Quelle tension mesure-t-il ?", "$U$<sub>$R$<sub>2</sub></sub>", "17 et 41"],
+["Une pile sur laquelle est indiqué « 9 V » n'est reliée à aucun circuit. Que valent la tension $U$ entre ses pôles et l'intensité $I$ du courant ?", "$U$ ≈ 9 V ; $I$ = 0, car la pile n'est pas dans un circuit fermé.", "17 et 41"],
+["Comment appelle-t-on un générateur qui fabrique tout le temps la même tension, quel que soit le circuit ?", "Un générateur de tension idéal.", 17],
+["Comment appelle-t-on la tension idéale de fonctionnement gravée sur un récepteur, comme une lampe ?", "La tension nominale.", 18],
+["Qu'arrive-t-il à un dipôle si on lui applique une tension plus grande que sa tension nominale ?", "Il risque d'être endommagé.", 18],
+["Une lampe porte l'indication « 3,5 V 0,2 A ». On la dévisse du circuit. Quelle est alors la tension entre ses deux pôles ?", "0 V : la lampe n'est plus dans un circuit. 3,5 V et 0,2 A sont ses valeurs nominales.", "18 et 41"],
+["Pour bien s'exprimer, parle-t-on d'une intensité « aux bornes » d'un dipôle ou d'une intensité « qui traverse » un dipôle ?", "L'intensité traverse un dipôle ; c'est la tension qui est entre les bornes d'un dipôle.", 19],
+["Comment qualifie-t-on des grandeurs, comme la tension et l'intensité, qui peuvent être positives ou négatives ?", "Ce sont des grandeurs algébriques.", 19],
+["Sur un schéma, la flèche de l'intensité $I$ entre dans le générateur par son pôle + . Quel est le signe de $I$ ?", "Négatif : la flèche est dessinée dans le sens contraire du sens conventionnel.", "19 et 41"],
+["Sur un schéma, la flèche de la tension aux bornes d'un résistor (récepteur) est dans le même sens que celle de l'intensité, représentée dans le sens conventionnel. Quel est le signe de cette tension ?", "Négatif.", "20 et 41"],
+["La tension $U$<sub>AB</sub> entre deux points A et B est négative. Quel est le signe de la tension $U$<sub>BA</sub> ?", "Positif.", 21],
+["Pour un générateur, comment sont orientées la flèche de tension et la flèche d'intensité lorsque les deux grandeurs représentées sont positives (convention générateur) ?", "Dans le même sens.", 21],
+["Pour un récepteur, comment sont orientées la flèche de tension et la flèche d'intensité lorsque les deux grandeurs représentées sont positives (convention récepteur) ?", "Dans des sens contraires.", 21],
+["Sur le schéma d'un circuit, ni la polarité du générateur ni le sens de l'intensité ne sont indiqués. Peut-on donner le signe d'une tension représentée par une flèche aux bornes du générateur ?", "Non, on ne peut pas conclure.", "21 et 41"],
+["Un moteur est traversé de haut en bas par un courant d'intensité $I$ dans le sens conventionnel. La flèche de la tension à ses bornes pointe vers le haut. Quel est le signe de cette tension ?", "Positif : la flèche est de sens contraire à $I$ (convention récepteur) ; c'est $U$<sub>M</sub>.", "22 et 41"],
+["Comment appelle-t-on le fait de choisir le sens des flèches de tension et d'intensité pour que toutes les grandeurs représentées soient positives ?", "Orienter un circuit.", 22],
+["Dans la méthode d'orientation d'un circuit, de quel pôle du générateur sort la flèche de l'intensité $I$ ?", "Du pôle + ; le courant revient au générateur par le pôle −.", 22],
+["Comment appelle-t-on une portion fermée d'un circuit ?", "Une maille.", 23],
+["Un circuit comporte une pile et deux lampes L<sub>1</sub> et L<sub>2</sub>, chacun des trois dipôles dans sa propre branche. Quelles sont ses trois mailles ?", "La maille pile et L<sub>1</sub> ; la maille L<sub>1</sub> et L<sub>2</sub> ; la maille pile et L<sub>2</sub>.", "23 et 41"],
+["Que traduit la loi des mailles du point de vue de l'énergie ?", "La conservation de l'énergie électrique : l'énergie du générateur est transférée, sans perte, à tous les récepteurs.", 23],
+["Quelle loi affirme que, dans une maille, la tension aux bornes du générateur est égale à la somme des tensions aux bornes des récepteurs ?", "La loi des mailles.", 23],
+["Une maille comporte un générateur et deux résistors $R$<sub>1</sub> et $R$<sub>2</sub> en série ; les fils ne sont pas supposés idéaux : il y a une tension $U$<sub>fil</sub> sur chacun des deux fils reliant le générateur aux résistors. Exprimer $U$<sub>G</sub> en fonction de $U$<sub>$R$<sub>1</sub></sub>, $U$<sub>$R$<sub>2</sub></sub> et $U$<sub>fil</sub>.", "$U$<sub>G</sub> = $U$<sub>fil</sub> + $U$<sub>$R$<sub>1</sub></sub> + $U$<sub>$R$<sub>2</sub></sub> + $U$<sub>fil</sub>", 23],
+["Que vaut la tension entre les bornes d'un fil de connexion supposé idéal ?", "Elle est nulle.", 24],
+["Dans un circuit formé d'un générateur et d'un récepteur, comment appelle-t-on le couple ($I$, $U$) pris par l'intensité qui traverse le récepteur et la tension à ses bornes ?", "Le point de fonctionnement du circuit.", 25],
+["Un circuit comporte une pile et une lampe. Un ampèremètre est en série avec la lampe et un voltmètre est en dérivation à ses bornes. Que mesure chacun des deux appareils ?", "L'ampèremètre mesure l'intensité $I$ qui traverse la lampe ; le voltmètre mesure la tension $U$ entre les bornes de la lampe.", "25 et 41"],
+["Comment appelle-t-on le graphique représentant la tension $U$ aux bornes d'un dipôle en fonction de l'intensité $I$ qui le traverse ?", "La caractéristique du dipôle.", 25],
+["On superpose les caractéristiques d'une pile et d'une lampe. Quel point du graphique donne le point de fonctionnement du circuit ?", "Le point qui se trouve à la fois sur les deux caractéristiques (leur intersection).", 26],
+["Quelle est l'allure de la caractéristique d'un conducteur ohmique ?", "Une droite qui passe par l'origine.", 26],
+["Écrire la loi d'Ohm en fonction de la tension $U$ aux bornes d'un conducteur ohmique, de sa résistance $R$ et de l'intensité $I$ qui le traverse.", "$U$ = $R$ · $I$", 26],
+["Dans la loi d'Ohm $U$ = $R$ · $I$, comment s'appelle la grandeur $R$ et quelle est son unité ?", "La résistance du dipôle, mesurée en ohms (Ω).", 26],
+["Parmi un résistor, une lampe et un moteur, lequel suit la loi d'Ohm ?", "Le résistor : c'est un conducteur ohmique. Les lampes et les moteurs ne la suivent pas.", 26],
+["Pourquoi peut-on affirmer, à partir de sa caractéristique, qu'une lampe ne suit pas la loi d'Ohm ?", "Sa caractéristique n'est pas une droite passant par l'origine.", "26 et 41"]
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Électricité, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>

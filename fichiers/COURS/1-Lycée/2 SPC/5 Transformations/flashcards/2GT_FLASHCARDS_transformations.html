@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformations – Flashcards</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --card:#000; --accent:#9db8ee; --muted:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; gap:1.2rem; padding:1.5rem; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.1rem; font-weight:600; margin:0; color:var(--muted); }
+  .card { width:min(720px,100%); min-height:min(400px,62vh); cursor:pointer; background:var(--card);
+          border:1px solid #444; border-radius:14px; padding:1.6rem 1.8rem; display:flex;
+          flex-direction:column; justify-content:center; gap:1.2rem; font-size:1.2rem; line-height:1.6; }
+  #q { color:var(--fg); }
+  #a { display:none; color:#a8a8a8; border-top:1px solid #444; padding-top:1.2rem; }
+  .card.shown #a { display:block; }
+  .nav { display:flex; align-items:center; gap:1rem; }
+  button { font:inherit; padding:.5rem 1.1rem; border:1px solid var(--accent); background:transparent;
+           color:var(--accent); border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--accent); color:var(--bg); }
+  #count { min-width:5rem; text-align:center; color:var(--muted); }
+  .nuc { display:inline-flex; align-items:center; }
+  .nuc .ns { display:inline-flex; flex-direction:column; font-size:.7em; line-height:1.05; margin-right:.1em; text-align:right; }
+  .eq { margin-top:.6rem; }
+  .bar { text-decoration:overline; }
+  .frac { display:inline-block; vertical-align:middle; text-align:center; }
+  .frac > span { display:block; padding:0 .25em; }
+  .frac > span:first-child { border-bottom:1px solid currentColor; }
+  ol, ul { margin:.3rem 0 0; padding-left:1.4rem; }
+  .page { margin-top:.9rem; font-size:.95rem; color:#7d7d7d; }
+  #consigne { margin:0; color:var(--muted); font-size:1.1rem; }
+  [hidden] { display:none !important; }
+  #start { display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  #start label { font-size:1.6rem; line-height:1.4; }
+  #start input { font:inherit; font-size:2rem; width:6rem; text-align:center; padding:.4rem;
+                 background:#000; color:var(--fg); border:1px solid #666; border-radius:8px; }
+  #start button { font-size:1.2rem; padding:.7rem 1.8rem; }
+</style>
+</head>
+<body>
+<h1>Transformations – Seconde générale et technologique</h1>
+<form id="start" novalidate>
+  <label for="n">Combien de flashcards ?<br><small id="hint" style="color:var(--muted);font-size:1rem"></small></label>
+  <input id="n" type="number" min="1" value="10" inputmode="numeric">
+  <button type="submit">Commencer</button>
+  <p id="consigne">Pour chaque carte, cliquer dessus pour afficher la réponse.</p>
+</form>
+<div class="card" id="card" title="Cliquer pour afficher la réponse" hidden>
+  <div id="q"></div>
+  <div id="a"></div>
+</div>
+<div class="nav" id="nav" hidden>
+  <button id="prev" type="button">←</button>
+  <span id="count"></span>
+  <button id="next" type="button">→</button>
+</div>
+
+<script>
+// Noyau ou particule : A en haut, Z en bas, puis le symbole
+const NUC = (A,Z,X) => '<span class="nuc"><span class="ns"><span>'+A+'</span><span>'+Z+'</span></span>'+X+'</span>';
+// Fraction
+const F = (n,d) => '<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+const EQ = s => '<div class="eq">'+s+'</div>';
+
+const nu  = '<span class="bar">ν</span><sub>e</sub>';
+const eqX = (Ap,Zp) => NUC('$A$','$Z$','X') + ' → ' + NUC(Ap,Zp,'Y');
+
+// Vecteur : flèche au-dessus
+const V = s => '<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1;vertical-align:middle"><span style="font-size:.7em;line-height:.9">→</span><span>'+s+'</span></span>';
+
+const cards = [
+
+ /* ===== Leçon I – Compter les entités microscopiques dans un échantillon de matière (p. 5) ===== */
+ ["Comment appelle-t-on, en chimie, un paquet qui contient $N$<sub>A</sub> = 6,02 × 10<sup>23</sup> entités identiques ?", "Une mole.", 5],
+ ["Quel est le nombre d’entités identiques contenues dans une mole, noté $N$<sub>A</sub> ?", "$N$<sub>A</sub> = 6,02 × 10<sup>23</sup> entités.", 5],
+ ["Comment s’appelle l’unité de la quantité de matière et quel est son symbole ?", "La mole, de symbole mol.", 5],
+ ["Quelle lettre note, par habitude, la quantité de matière (le nombre de moles) d’un échantillon ?", "La lettre $n$.", 5],
+ ["Comment appelle-t-on la grandeur, notée $n$, qui désigne le nombre de moles d’un échantillon ?", "La quantité de matière.", 5],
+ ["La quantité de matière $n$ d’un échantillon est proportionnelle à sa masse $m$. Donner l’expression de $n$ en fonction de $m$ et de la masse molaire $M$ de l’élément considéré.", "$n$ = " + F('$m$','$M$') + ".", 5],
+ ["Comment appelle-t-on la masse d’une mole d’atomes d’un élément, notée $M$ ?", "La masse molaire.", 5],
+ ["Quelle est l’unité de la masse molaire du cuivre, dont la valeur est $M$ = 63,5 ?", "Le gramme par mole : g·mol<sup>−1</sup>.", "5 et 19"],
+ ["Un échantillon contient une quantité de matière $n$ d’atomes (en mol). Donner l’expression du nombre d’atomes $N$ de cet échantillon en fonction de $n$ et de $N$<sub>A</sub>.", "$N$ = $n$ · $N$<sub>A</sub>.", "5 et 19"],
+
+ /* ===== Leçon II – Les transformations chimiques (p. 7-8) ===== */
+ ["Comment appelle-t-on l’ensemble des espèces chimiques contenues dans une enceinte (un bécher, un tube à essai…) ?", "Un système chimique.", 7],
+ ["Un système chimique est décrit par la formule des espèces chimiques présentes, leur état physique et leurs quantités, et par deux autres données. Lesquelles ?", "La température et la pression.", 7],
+ ["Quelles lettres désignent l’état physique solide, liquide et gazeux d’une espèce chimique dans la description d’un système chimique ?", "s (solide), l (liquide) et g (gazeux).", 7],
+ ["Quand des espèces chimiques disparaissent et que de nouvelles espèces apparaissent, quel nom donne-t-on à ce que subit le système chimique ?", "Une transformation chimique.", 7],
+ ["Comment appelle-t-on les espèces chimiques qui disparaissent au cours d’une transformation chimique ?", "Les réactifs.", 7],
+ ["Comment appelle-t-on les espèces chimiques qui apparaissent au cours d’une transformation chimique ?", "Les produits.", 7],
+ ["Comment appelle-t-on le réactif qui a complètement disparu à la fin d’une transformation chimique ?", "Le réactif limitant.", 7],
+ ["Au cours d’une transformation chimique, un réactif disparaît complètement : c’est le réactif limitant. Comment appelle-t-on les autres réactifs ?", "Les réactifs en excès.", 7],
+ ["On place de la poudre de fer dans un tube à essai contenant une solution de sulfate de cuivre (SO<sub>4</sub><sup>2−</sup>(aq) ; Cu<sup>2+</sup>(aq)). Citer les espèces chimiques présentes dans ce système chimique.", "Fe(s), Cu<sup>2+</sup>(aq), SO<sub>4</sub><sup>2−</sup>(aq) et H<sub>2</sub>O(l).", "7 et 19"],
+ ["De la poudre de fer est placée dans un tube à essai contenant une solution bleue de sulfate de cuivre (SO<sub>4</sub><sup>2−</sup>(aq) ; Cu<sup>2+</sup>(aq)). On agite le tube : un dépôt rouge de cuivre apparaît et la solution se décolore entièrement. Quel est le réactif limitant ?", "Les ions Cu<sup>2+</sup> sont le réactif limitant (le fer est en excès).", "7 et 19"],
+ ["Dans l’équation α·A + β·B → γ·C + δ·D d’une transformation chimique, comment appelle-t-on α, β, γ et δ ?", "Les coefficients stœchiométriques.", 7],
+ ["Dans l’équation d’une transformation chimique, comment peut-on noter un coefficient stœchiométrique égal à 1 ?", "On peut ne pas l’écrire.", 7],
+ ["Comment appelle-t-on les espèces présentes dans un système chimique qui ne réagissent pas et qu’on ne précise donc pas dans l’équation de la réaction ?", "Les espèces spectatrices.", 7],
+ ["De la poudre de fer Fe(s) est placée dans une solution de sulfate de cuivre (SO<sub>4</sub><sup>2−</sup>(aq) ; Cu<sup>2+</sup>(aq)). Un dépôt de cuivre Cu(s) apparaît et la solution contient alors des ions Fe<sup>2+</sup>(aq). Écrire l’équation de la réaction.", "Fe(s) + Cu<sup>2+</sup>(aq) → Fe<sup>2+</sup>(aq) + Cu(s).", "7 et 19"],
+ ["La transformation chimique modélisée par Fe(s) + Cu<sup>2+</sup>(aq) → Fe<sup>2+</sup>(aq) + Cu(s) a lieu dans une solution de sulfate de cuivre (SO<sub>4</sub><sup>2−</sup>(aq) ; Cu<sup>2+</sup>(aq)). Citer des espèces spectatrices.", "Les ions sulfate SO<sub>4</sub><sup>2−</sup>(aq) et l’eau.", "8 et 19"],
+ ["Citer les deux lois de conservation à respecter pour écrire l’équation d’une réaction chimique.", "La loi de conservation des éléments chimiques et la loi de conservation de la charge électrique.", 8],
+ ["Comment s’appelle la loi qui impose d’avoir autant d’éléments de chaque type à gauche et à droite de l’équation d’une réaction chimique ?", "La loi de conservation des éléments chimiques.", 8],
+ ["Comment s’appelle la loi qui impose que la charge électrique à gauche de l’équation d’une réaction chimique soit égale à celle à droite ?", "La loi de conservation de la charge électrique.", 8],
+ ["Équilibrer l’équation de réaction Fe<sup>3+</sup>(aq) + HO<sup>−</sup>(aq) → Fe(OH)<sub>3</sub>(s).", "Fe<sup>3+</sup>(aq) + 3 HO<sup>−</sup>(aq) → Fe(OH)<sub>3</sub>(s). L’équation donnée n’était pas correcte : les éléments O et H, et la charge, n’étaient pas conservés.", "8 et 19"],
+ ["Comment qualifie-t-on une réaction chimique dont le transfert thermique est dirigé vers l’extérieur du système chimique ?", "Elle est exothermique.", 8],
+ ["Comment qualifie-t-on une réaction chimique dont le transfert thermique est dirigé vers le système chimique ?", "Elle est endothermique.", 8],
+ ["Une réaction chimique est responsable d’un réchauffement de l’extérieur. Est-elle exothermique ou endothermique ?", "Exothermique.", 8],
+ ["Une réaction chimique est responsable d’un refroidissement. Est-elle exothermique ou endothermique ?", "Endothermique.", 8],
+ ["Le transfert thermique mis en jeu dans une transformation chimique est proportionnel à la masse de quelle espèce ?", "La masse du réactif limitant.", 8],
+ ["On brûle du charbon (carbone C(s)) dans le dioxygène O<sub>2</sub>(g) de l’air. Écrire l’équation de la réaction.", "C(s) + O<sub>2</sub>(g) → CO<sub>2</sub>(g).", "8 et 19"],
+ ["On brûle du charbon dans le dioxygène de l’air : 1 kg de charbon produit 15 MJ de transfert thermique. Cette réaction est-elle exothermique ou endothermique ?", "Exothermique.", "8 et 19"],
+
+ /* ===== Leçon III – Les transformations physiques (p. 9-10) ===== */
+ ["Comment appelle-t-on une transformation au cours de laquelle un corps change d’état physique ?", "Une transformation physique.", 9],
+ ["Combien de types de transformations physiques (changements d’état) existe-t-il ?", "Six.", 9],
+ ["Comment appelle-t-on le passage de l’état solide à l’état liquide ?", "La fusion.", 9],
+ ["Comment appelle-t-on le passage de l’état liquide à l’état gazeux ?", "La vaporisation.", 9],
+ ["Comment appelle-t-on le passage de l’état solide à l’état gazeux ?", "La sublimation.", 9],
+ ["Comment appelle-t-on le passage de l’état liquide à l’état solide ?", "La solidification.", 9],
+ ["Comment appelle-t-on le passage de l’état gazeux à l’état liquide ?", "La liquéfaction (ou condensation liquide).", 9],
+ ["Comment appelle-t-on le passage de l’état gazeux à l’état solide ?", "La condensation solide.", 9],
+ ["Écrire la forme générale de l’équation qui modélise une transformation physique d’un corps de formule X, en fonction de son état physique initial et de son nouvel état physique.", "X (état physique) → X (nouvel état physique).", 9],
+ ["Écrire l’équation qui modélise la transformation que subit un glaçon d’eau (H<sub>2</sub>O) laissé à température ambiante.", "H<sub>2</sub>O(s) → H<sub>2</sub>O(l).", "9 et 19"],
+ ["Comment appelle-t-on la grandeur, notée $Q$<sub>th</sub>, échangée avec l’extérieur lors d’un changement d’état ?", "Le transfert thermique.", 9],
+ ["Quelle est l’unité du transfert thermique $Q$<sub>th</sub> ?", "Le joule (J).", 9],
+ ["Sur un schéma « à bulles », comment est dirigée la flèche qui représente un transfert thermique ?", "De la source du transfert thermique vers celui qui le reçoit.", 9],
+ ["Lors d’une transformation physique, le transfert thermique a lieu vers le système. Comment qualifie-t-on la transformation ?", "Endothermique.", 9],
+ ["Lors d’une transformation physique, le transfert thermique a lieu vers l’extérieur. Comment qualifie-t-on la transformation ?", "Exothermique.", 9],
+ ["Le transfert thermique $Q$<sub>th</sub> échangé avec l’extérieur par un corps qui change d’état est proportionnel à quelle grandeur de ce corps ?", "À sa masse.", 10],
+ ["Comment appelle-t-on, dans le cours, un corps donné dont on étudie le transfert thermique $Q$<sub>th</sub> échangé avec l’extérieur ?", "Un système thermodynamique.", 10],
+ ["On plonge un thermomètre digital dans de l’acétone liquide, puis on le met à l’air : la température chute rapidement. Quelle transformation de l’acétone explique cette chute de température ?", "L’acétone s’évapore. Cette transformation est endothermique : elle reçoit un transfert thermique du thermomètre, qui se refroidit.", "9 et 19"],
+
+ /* ===== Leçon IV – Les transformations nucléaires (p. 11-12) ===== */
+ ["Comment appelle-t-on deux noyaux qui ont le même nombre de protons (donc qui appartiennent au même élément chimique) mais des nombres de neutrons différents ?", "Des isotopes.", 11],
+ ["Pour un même élément chimique, tous les isotopes sont-ils nécessairement radioactifs ?", "Non : pour un même élément, certains isotopes peuvent être radioactifs ou non.", 11],
+ ["Le carbone 12, le carbone 13 et le carbone 14 sont des isotopes, de numéro atomique 6. Écrire leur symbole.", NUC('12','6','C') + ", " + NUC('13','6','C') + " et " + NUC('14','6','C') + ".", "11 et 19"],
+ ["Comment qualifie-t-on un noyau instable, qui peut se désintégrer en d’autres plus petits ?", "Il est radioactif.", 11],
+ ["La désintégration d’un noyau radioactif est un phénomène aléatoire et imprévisible. De quoi est-elle indépendante ?", "Des conditions extérieures.", 11],
+ ["Dans une désintégration radioactive, comment appelle-t-on le noyau instable qui se désintègre ?", "Le noyau père.", 11],
+ ["Dans une désintégration radioactive, comment appelle-t-on le noyau plus stable qui est produit ?", "Le noyau fils.", 11],
+ ["Écrire la forme générale de l’équation de désintégration d’un noyau radioactif, en fonction du noyau père, du noyau fils et des particules émises.", "Noyau père → Noyau fils + Particules.", 11],
+ ["Le carbone 14 (" + NUC('14','6','C') + ") se désintègre en produisant un noyau d’azote 14 et un électron " + NUC('0','−1','e') + ". Écrire l’équation de désintégration.", NUC('14','6','C') + " → " + NUC('14','7','N') + " + " + NUC('0','−1','e') + ".", "11 et 19"],
+ ["Comment appelle-t-on la division d’un noyau atomique en deux noyaux plus légers ?", "La fission nucléaire.", 12],
+ ["Comment qualifie-t-on les noyaux susceptibles de subir une fission nucléaire ?", "Ils sont fissiles.", 12],
+ ["Les noyaux fissiles sont des noyaux lourds. Ils ont un trop grand nombre de quelles particules ?", "De nucléons.", 12],
+ ["Comment appelle-t-on la réunion de deux noyaux en un seul, avec éventuellement éjection de particules (neutron, proton, etc.) ?", "La fusion nucléaire.", 12],
+ ["Quelle transformation nucléaire, la fission ou la fusion, a lieu dans les étoiles ?", "La fusion.", 12],
+ ["Un neutron " + NUC('1','0','n') + " percute un noyau d’uranium " + NUC('235','92','U') + ", qui se divise en un noyau de krypton " + NUC('91','36','Kr') + ", un noyau de baryum " + NUC('142','56','Ba') + " et plusieurs neutrons " + NUC('1','0','n') + ". Écrire l’équation de la réaction nucléaire.", NUC('1','0','n') + " + " + NUC('235','92','U') + " → " + NUC('91','36','Kr') + " + " + NUC('142','56','Ba') + " + 3 " + NUC('1','0','n') + ". C’est une fission nucléaire.", "12 et 19"],
+ ["Un noyau de deutérium " + NUC('2','1','H') + " et un noyau de tritium " + NUC('3','1','H') + " se réunissent en un noyau d’hélium " + NUC('4','2','He') + " avec éjection d’un neutron " + NUC('1','0','n') + ". Écrire l’équation de la réaction nucléaire.", NUC('2','1','H') + " + " + NUC('3','1','H') + " → " + NUC('4','2','He') + " + " + NUC('1','0','n') + ". C’est une fusion nucléaire.", "12 et 19"]
+];
+
+// $x$ → variable en italique
+const it = s => s.replace(/\$([^$]+)\$/g, '<i>$1</i>');
+// Espaces insécables avant : ; ? ! » % et après « (hors balises)
+const nb = s => s.replace(/ ([:;?!»%])/g, ' $1').replace(/« /g, '« ');
+const fmt = s => nb(it(s));
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const card = $('card');
+
+let deck = [];
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+function show() {
+  card.classList.remove('shown');
+  $('q').innerHTML = fmt(deck[i][0]);
+  $('a').innerHTML = fmt(deck[i][1]) + '<div class="page">Cours Transformations, ' + (typeof deck[i][2] === 'number' ? 'page ' : 'pages ') + deck[i][2] + '</div>';
+  $('count').textContent = (i + 1) + ' / ' + deck.length;
+}
+function go(d) { i = (i + d + deck.length) % deck.length; show(); }
+function reveal() { card.classList.toggle('shown'); }
+
+card.addEventListener('click', reveal);
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+document.addEventListener('keydown', e => {
+  if (!deck.length) return;
+  if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+});
+$('n').max = cards.length;
+$('hint').textContent = 'de 1 à ' + cards.length;
+$('start').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = parseInt($('n').value, 10);
+  if (isNaN(n)) n = 10;
+  n = Math.max(1, Math.min(n, cards.length));
+  deck = shuffle(cards.slice()).slice(0, n);
+  i = 0;
+  $('start').hidden = true;
+  card.hidden = false;
+  $('nav').hidden = false;
+  show();
+});
+</script>
+</body>
+</html>
