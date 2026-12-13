@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charge et décharge d'un condensateur : vue en coupe</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --plot: #12141a;
+    --border: rgba(255,255,255,0.09); --text: #e6e8ec; --muted: #8b93a1;
+    --accent: #4a9eff; --plus: #f87171; --moins: #60a5fa; --wire: #cfd6e2; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px; min-height: 100vh;
+  }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  svg#scene { display: block; width: 100%; height: auto; background: var(--plot); border: 1px solid var(--border); border-radius: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button {
+    background: var(--plot); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.on { border-color: var(--accent); background: rgba(74,158,255,0.15); }
+  .comp { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .comp .nm { width: 22px; font-weight: 600; font-style: italic; }
+  .comp input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .comp output { min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende svg { width: 16px; height: 16px; flex: none; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>Charge et décharge d'un condensateur à travers une résistance&nbsp;: vue en coupe</h1>
+
+  <svg id="scene" viewBox="0 0 560 520" aria-label="Circuit RC : générateur, commutateur K, résistance R et condensateur vu en coupe, avec les charges positives (points rouges) et les électrons des fils et des armatures">
+    <defs>
+      <g id="ion">
+        <circle r="3.5" fill="var(--plus)"/>
+      </g>
+      <g id="el">
+        <circle r="5" fill="#16304f" stroke="var(--moins)" stroke-width="1.5"/>
+        <line x1="-2.8" y1="0" x2="2.8" y2="0" stroke="var(--moins)" stroke-width="1.6"/>
+      </g>
+    </defs>
+    <g id="fils"></g>
+    <g id="statique"></g>
+    <g id="ions"></g>
+    <g id="electrons"></g>
+    <g id="dessus"></g>
+  </svg>
+
+  <div class="panel">
+    <div class="row">
+      <button id="btnCharge">Lancer la charge&nbsp;: K en position 1</button>
+      <button id="btnDecharge" class="on">Lancer la décharge&nbsp;: K en position 2</button>
+    </div>
+    <div class="legende">
+      <span><svg viewBox="-8 -8 16 16"><circle r="3.5" fill="var(--plus)"/></svg>charge positive (cation du métal, immobile)</span>
+      <span><svg viewBox="-8 -8 16 16"><circle r="5" fill="#16304f" stroke="var(--moins)" stroke-width="1.5"/><line x1="-2.8" y1="0" x2="2.8" y2="0" stroke="var(--moins)" stroke-width="1.6"/></svg>électron (charge négative, mobile)</span>
+    </div>
+    <label class="comp"><span class="nm">R</span><input type="range" id="sR" min="0" max="4" step="1" value="2"><output id="oR"></output></label>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// ---------- Modèle ----------
+// Nombre d'électrons transférés n(t) : charge n → N_MAX, décharge n → 0, constante de temps τ = R·C
+const R_VAL = [1e3, 2.2e3, 4.7e3, 10e3, 22e3];   // Ω
+const C = 470e-6;                                 // F
+const N_MAX = 13;                                 // électrons transférés en fin de charge
+let R = R_VAL[2], tau = R * C;
+let K = 2;              // position du commutateur
+let n = 0;              // électrons transférés (réel)
+let D2 = 0, D3 = 0;     // déplacements cumulés dans la branche du générateur et dans celle de K2
+
+// ---------- Géométrie (viewBox 560 × 500) ----------
+const A = { x: 300, y: 150, w: 56, h: 300 };    // armature reliée à R
+const B = { x: 420, y: 150, w: 56, h: 300 };    // armature reliée au fil du bas
+const cA = [300, 300], cB = [476, 300];          // contacts des fils sur les faces extérieures
+const P = [150, 70], K1 = [105, 70], K2 = [105, 120], N = [105, 490];
+const GPLUS = 226, GMOINS = 254;                 // ordonnées des bornes du générateur (x = 50)
+
+const SEG = {
+  s1: [cA, [260, 300], [260, 70], P],                        // A → R → pivot
+  s2: [K1, [50, 70], [50, 490], N],                           // K1 → générateur → nœud N
+  s3: [K2, N],                                                // K2 → nœud N
+  s4: [N, [520, 490], [520, 300], cB]                         // N → B
+};
+const ESP = 17;  // espacement des électrons dans les fils (px)
+
+function prepare(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1];
+  return { pts, cum, L, M: Math.max(1, Math.round(L / ESP)) };
+}
+function pointA(s, d) {
+  for (let i = 1; i < s.pts.length; i++) {
+    if (d <= s.cum[i] || i === s.pts.length - 1) {
+      const f = (d - s.cum[i - 1]) / (s.cum[i] - s.cum[i - 1]);
+      return [s.pts[i - 1][0] + f * (s.pts[i][0] - s.pts[i - 1][0]), s.pts[i - 1][1] + f * (s.pts[i][1] - s.pts[i - 1][1])];
+    }
+  }
+}
+const S = {};
+for (const k in SEG) S[k] = prepare(SEG[k]);
+
+// ---------- Dessin statique ----------
+const gF = document.getElementById('fils'), gS = document.getElementById('statique'), gD = document.getElementById('dessus');
+function tube(pts) {
+  const p = pts.map(q => q.join(',')).join(' ');
+  el('polyline', { points: p, fill: 'none', stroke: '#3a4150', 'stroke-width': 17, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, gF);
+  el('polyline', { points: p, fill: 'none', stroke: '#1c2028', 'stroke-width': 13, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, gF);
+}
+tube(SEG.s1);
+tube([K1, [50, 70], [50, GPLUS]]);
+tube([[50, GMOINS], [50, 490], N]);
+tube(SEG.s3);
+tube(SEG.s4);
+
+// armatures
+for (const pl of [A, B]) el('rect', { x: pl.x, y: pl.y, width: pl.w, height: pl.h, rx: 3, fill: '#262b35', stroke: '#5a6272', 'stroke-width': 1.5 }, gS);
+el('text', { x: 388, y: 138, fill: 'var(--text)', 'font-size': 16, 'font-style': 'italic', 'text-anchor': 'middle' }, gS).textContent = 'C';
+
+// générateur
+el('line', { x1: 26, y1: GPLUS, x2: 74, y2: GPLUS, stroke: 'var(--wire)', 'stroke-width': 2.5 }, gD);
+el('line', { x1: 38, y1: GMOINS, x2: 62, y2: GMOINS, stroke: 'var(--wire)', 'stroke-width': 6 }, gD);
+el('text', { x: 84, y: GPLUS + 4, fill: 'var(--plus)', 'font-size': 14, 'text-anchor': 'start' }, gD).textContent = '+';
+el('text', { x: 16, y: 245, fill: 'var(--text)', 'font-size': 16, 'font-style': 'italic', 'text-anchor': 'middle' }, gD).textContent = 'E';
+
+// résistance (au-dessus du fil, translucide pour laisser voir les électrons)
+el('rect', { x: 175, y: 58, width: 60, height: 24, rx: 2, fill: 'rgba(251,191,36,0.10)', stroke: 'var(--warn)', 'stroke-width': 2 }, gD);
+el('text', { x: 205, y: 46, fill: 'var(--text)', 'font-size': 16, 'font-style': 'italic', 'text-anchor': 'middle' }, gD).textContent = 'R';
+
+// commutateur K
+const lame = el('line', { x1: P[0], y1: P[1], x2: K2[0], y2: K2[1], stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-linecap': 'round' }, gD);
+for (const q of [P, K1, K2]) el('circle', { cx: q[0], cy: q[1], r: 4.5, fill: 'var(--wire)' }, gD);
+el('text', { x: 101, y: 54, fill: 'var(--muted)', 'font-size': 13, 'text-anchor': 'middle' }, gD).textContent = '1';
+el('text', { x: 88, y: 125, fill: 'var(--muted)', 'font-size': 13, 'text-anchor': 'middle' }, gD).textContent = '2';
+el('text', { x: 140, y: 46, fill: 'var(--text)', 'font-size': 16, 'font-style': 'italic', 'text-anchor': 'middle' }, gD).textContent = 'K';
+
+// ---------- Charges des armatures ----------
+const gI = document.getElementById('ions'), gE = document.getElementById('electrons');
+const ROWS = 13;
+const ORDRE = [6, 5, 7, 4, 8, 3, 9, 2, 10, 1, 11, 0, 12];   // du centre vers les bords
+const yIon = r => 162 + 23 * r, yEl = r => 173.5 + 23 * r;
+const colA = [A.x + 12, A.x + 32];        // A : colonne extérieure, colonne intérieure
+const colB = [B.x + 44, B.x + 24];        // B : colonne extérieure, colonne intérieure
+const xSurfB = B.x + 8;                   // électrons excédentaires sur la face intérieure de B
+
+for (const x of [...colA, ...colB]) for (let r = 0; r < ROWS; r++) el('use', { href: '#ion', x, y: yIon(r) }, gI);
+
+function useEl(x, y) { return el('use', { href: '#el', x, y }, gE); }
+const libres = [];   // électrons des armatures : { node, x, y, tx, ty, phase, part }
+function ajoute(x, y, tx, ty) {
+  const o = { node: useEl(x, y), x, y, tx, ty, phase: Math.random() * 6.283, part: false };
+  libres.push(o); return o;
+}
+// électrons de A rangés pour pouvoir retirer d'abord la colonne intérieure
+const slotA = [];   // slotA[r] = électron de la colonne intérieure de A, rangée r
+for (let r = 0; r < ROWS; r++) { const x = colA[0]; ajoute(x, yEl(r), x, yEl(r)); }
+for (let r = 0; r < ROWS; r++) { const x = colA[1]; slotA[r] = ajoute(x, yEl(r), x, yEl(r)); }
+for (const x of colB) for (let r = 0; r < ROWS; r++) ajoute(x, yEl(r), x, yEl(r));
+const slotB = new Array(ROWS).fill(null);   // électrons excédentaires de B
+let transferes = 0;
+
+function part(o, c) { o.tx = c[0]; o.ty = c[1]; o.part = true; }
+function synchronise() {
+  const cible = Math.round(n);
+  while (transferes < cible) {           // un électron quitte A, un autre arrive sur B
+    const r = ORDRE[transferes];
+    part(slotA[r], cA); slotA[r] = null;
+    slotB[r] = ajoute(cB[0], cB[1], xSurfB, yEl(r) - 6);
+    transferes++;
+  }
+  while (transferes > cible) {           // décharge : l'inverse
+    transferes--;
+    const r = ORDRE[transferes];
+    part(slotB[r], cB); slotB[r] = null;
+    slotA[r] = ajoute(cA[0], cA[1], colA[1], yEl(r));
+  }
+}
+
+// ---------- Électrons des fils ----------
+const fil = {};
+for (const k in S) { fil[k] = []; for (let i = 0; i < S[k].M; i++) fil[k].push(useEl(0, 0)); }
+const dGen1 = S.s2.cum[1] + (GPLUS - 70) - 4, dGen2 = S.s2.cum[1] + (GMOINS - 70) + 4;  // intérieur du générateur : masqué
+// charges positives fixes des fils : une par électron, à mi-distance de deux électrons
+for (const k in S) {
+  const s = S[k], pas = s.L / s.M;
+  for (let i = 0; i < s.M; i++) {
+    const d = (i + 0.5) * pas;
+    if (k === 's2' && d > dGen1 && d < dGen2) continue;
+    const p = pointA(s, d);
+    el('use', { href: '#ion', x: p[0].toFixed(1), y: p[1].toFixed(1) }, gI);
+  }
+}
+function placeFil(k, dep) {
+  const s = S[k], pas = s.L / s.M;
+  for (let i = 0; i < s.M; i++) {
+    const u = (((i + dep) % s.M) + s.M) % s.M;
+    const d = u * pas;
+    const node = fil[k][i];
+    if (k === 's2' && d > dGen1 && d < dGen2) { node.setAttribute('visibility', 'hidden'); continue; }
+    node.setAttribute('visibility', 'visible');
+    const p = pointA(s, d);
+    node.setAttribute('x', p[0].toFixed(1)); node.setAttribute('y', p[1].toFixed(1));
+  }
+}
+
+// ---------- Boucle ----------
+let last = null;
+function frame(ts) {
+  const dt = last === null ? 0 : Math.min((ts - last) / 1000, 0.05);
+  last = ts;
+  const avant = n;
+  const f = Math.exp(-dt / tau);
+  n = K === 1 ? N_MAX + (n - N_MAX) * f : n * f;
+  const dn = n - avant;
+  if (K === 1) D2 += dn; else D3 -= dn;
+  synchronise();
+
+  placeFil('s1', n);
+  placeFil('s4', n);
+  placeFil('s2', D2);
+  placeFil('s3', -D3);
+
+  const k = Math.min(1, dt * 7), t = ts / 1000;
+  for (let i = libres.length - 1; i >= 0; i--) {
+    const o = libres[i];
+    o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k;
+    if (o.part && Math.hypot(o.tx - o.x, o.ty - o.y) < 2) { o.node.remove(); libres.splice(i, 1); continue; }
+    const jx = 1.0 * Math.sin(3.1 * t + o.phase), jy = 1.0 * Math.cos(2.7 * t + 1.7 * o.phase);
+    o.node.setAttribute('x', (o.x + jx).toFixed(1)); o.node.setAttribute('y', (o.y + jy).toFixed(1));
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Commandes ----------
+function setK(p) {
+  K = p;
+  const c = p === 1 ? K1 : K2;
+  lame.setAttribute('x2', c[0]); lame.setAttribute('y2', c[1]);
+  document.getElementById('btnCharge').classList.toggle('on', p === 1);
+  document.getElementById('btnDecharge').classList.toggle('on', p === 2);
+}
+function lireR() {
+  R = R_VAL[+document.getElementById('sR').value];
+  tau = R * C;
+  document.getElementById('oR').textContent = (R >= 1e3 ? String(R / 1e3).replace('.', ',') + ' kΩ' : R + ' Ω');
+}
+document.getElementById('btnCharge').addEventListener('click', () => setK(1));
+document.getElementById('btnDecharge').addEventListener('click', () => setK(2));
+document.getElementById('sR').addEventListener('input', lireR);
+lireR();
+setK(2);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
