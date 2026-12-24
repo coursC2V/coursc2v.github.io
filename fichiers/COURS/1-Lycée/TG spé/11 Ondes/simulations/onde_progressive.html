@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Onde Progressive – Simulation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7cfc00;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --grid: rgba(0,212,255,0.06);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 18px 32px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    background: linear-gradient(90deg, rgba(0,212,255,0.04) 0%, transparent 60%);
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+
+  header span {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    grid-template-rows: 1fr 1fr;
+    gap: 1px;
+    flex: 1;
+    background: var(--border);
+  }
+
+  .panel {
+    background: var(--panel);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel-label {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: blink 1.8s ease-in-out infinite;
+  }
+
+  .dot.orange { background: var(--accent2); animation-delay: 0.6s; }
+
+  @keyframes blink {
+    0%,100% { opacity:1; } 50% { opacity:0.3; }
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Controls panel */
+  .controls {
+    background: #0d1526;
+    grid-row: 1 / 3;
+    grid-column: 2;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow-y: auto;
+  }
+
+  .ctrl-section {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ctrl-section h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .ctrl-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+
+  .ctrl-row:last-child { margin-bottom: 0; }
+
+  .ctrl-row label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  .ctrl-row label .val {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 8px rgba(0,212,255,0.6);
+    transition: transform 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+  input[type=range].orange::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 8px rgba(255,107,53,0.6); }
+  input[type=range].green::-webkit-slider-thumb { background: var(--accent3); box-shadow: 0 0 8px rgba(124,252,0,0.6); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  button {
+    flex: 1;
+    padding: 10px 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  button:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.05); }
+  button.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  button.reset { border-color: var(--accent2); color: var(--accent2); }
+  button.reset:hover { background: rgba(255,107,53,0.1); }
+
+  /* Info formulas */
+  .formulas {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .formula-box {
+    background: rgba(0,212,255,0.04);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 10px 12px;
+    font-size: 0.7rem;
+    line-height: 1.7;
+  }
+
+  .formula-box .eq {
+    color: var(--accent);
+    font-size: 0.78rem;
+  }
+
+  .formula-box small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.6rem;
+    margin-top: 2px;
+  }
+
+  .formula-box.orange { border-left-color: var(--accent2); }
+  .formula-box.orange .eq { color: var(--accent2); }
+
+  /* Point indicator */
+  .point-readout {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+    font-size: 0.65rem;
+  }
+
+  .point-readout h4 {
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 0.6rem;
+    margin-bottom: 8px;
+  }
+
+  .readout-val {
+    color: var(--accent3);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  /* Direction selector */
+  .dir-row {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+  }
+
+  .dir-row button {
+    border: none;
+    border-right: 1px solid var(--border);
+    font-size: 0.75rem;
+    padding: 8px;
+  }
+
+  .dir-row button:last-child { border-right: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Onde Progressive Sinusoïdale</h1>
+  <span>Représentation temporelle &amp; spatiale</span>
+</header>
+
+<div class="main-grid">
+
+  <!-- Représentation spatiale y(x,t0) -->
+  <div class="panel" id="pSpatial">
+    <div class="panel-label"><span class="dot"></span>Représentation spatiale — y(x, t₀)</div>
+    <canvas id="cSpatial"></canvas>
+  </div>
+
+  <!-- Représentation temporelle y(x0,t) -->
+  <div class="panel" id="pTemporal">
+    <div class="panel-label"><span class="dot orange"></span>Représentation temporelle — y(x₀, t)</div>
+    <canvas id="cTemporal"></canvas>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+
+    <div class="btn-row">
+      <button id="btnPlay" class="active" onclick="togglePlay()">⏸ Pause</button>
+      <button class="reset" onclick="resetSim()">↺ Reset</button>
+    </div>
+
+    <div class="ctrl-section">
+      <h3>Paramètres</h3>
+
+      <div class="ctrl-row">
+        <label>Fréquence f <span class="val" id="vF">1.0 Hz</span></label>
+        <input type="range" id="sF" min="0.2" max="4" step="0.1" value="1.0" oninput="updateParam()">
+      </div>
+
+      <div class="ctrl-row">
+        <label>Amplitude A <span class="val" id="vA">50 u.a.</span></label>
+        <input type="range" id="sA" min="10" max="80" step="1" value="50" class="orange" oninput="updateParam()">
+      </div>
+
+      <div class="ctrl-row">
+        <label>Célérité v <span class="val" id="vV">200 u.a./s</span></label>
+        <input type="range" id="sV" min="50" max="500" step="10" value="200" class="green" oninput="updateParam()">
+      </div>
+
+      <div class="ctrl-row">
+        <label>Point x₀ (temporelle) <span class="val" id="vX0">200 u.a.</span></label>
+        <input type="range" id="sX0" min="0" max="700" step="10" value="200" oninput="updateParam()">
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <h3>Direction</h3>
+      <div class="dir-row">
+        <button id="btnRight" class="active" onclick="setDir(1)">→ +x</button>
+        <button id="btnLeft" onclick="setDir(-1)">← −x</button>
+      </div>
+    </div>
+
+    <div class="formulas">
+      <div class="formula-box">
+        <div class="eq">y(x,t) = A·cos(ωt − kx + φ)</div>
+        <small>onde se propageant dans le sens +x</small>
+      </div>
+      <div class="formula-box orange">
+        <div class="eq">λ = v / f &nbsp;|&nbsp; T = 1 / f</div>
+        <div class="eq">ω = 2πf &nbsp;|&nbsp; k = 2π/λ</div>
+        <small>relations fondamentales</small>
+      </div>
+      <div class="formula-box">
+        <div id="dynValues" style="color:var(--accent3);font-size:0.72rem;line-height:2">
+          T = — ms<br>λ = — u.a.
+        </div>
+      </div>
+    </div>
+
+    <div class="point-readout">
+      <h4>Valeur instantanée</h4>
+      <div>y(x₀, t) = <span class="readout-val" id="rVal">—</span></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ——— State
+let playing = true;
+let t = 0;
+let dir = 1; // +1 or -1
+let lastTime = null;
+let animId = null;
+
+// Params (updated from sliders)
+let f, A, v, x0;
+
+function readParams() {
+  f  = parseFloat(document.getElementById('sF').value);
+  A  = parseFloat(document.getElementById('sA').value);
+  v  = parseFloat(document.getElementById('sV').value);
+  x0 = parseFloat(document.getElementById('sX0').value);
+}
+
+function updateParam() {
+  readParams();
+  document.getElementById('vF').textContent = f.toFixed(1) + ' Hz';
+  document.getElementById('vA').textContent = A.toFixed(0) + ' u.a.';
+  document.getElementById('vV').textContent = v.toFixed(0) + ' u.a./s';
+  document.getElementById('vX0').textContent = x0.toFixed(0) + ' u.a.';
+
+  const T = 1/f, lam = v/f;
+  document.getElementById('dynValues').innerHTML =
+    `T = ${(T*1000).toFixed(0)} ms<br>λ = ${lam.toFixed(0)} u.a.`;
+}
+
+function togglePlay() {
+  playing = !playing;
+  const btn = document.getElementById('btnPlay');
+  btn.textContent = playing ? '⏸ Pause' : '▶ Play';
+  btn.classList.toggle('active', playing);
+  if (playing) { lastTime = null; requestAnimationFrame(loop); }
+}
+
+function resetSim() { t = 0; }
+
+function setDir(d) {
+  dir = d;
+  document.getElementById('btnRight').classList.toggle('active', d === 1);
+  document.getElementById('btnLeft').classList.toggle('active', d === -1);
+}
+
+// ——— Canvas setup
+const cS = document.getElementById('cSpatial');
+const cT = document.getElementById('cTemporal');
+const ctxS = cS.getContext('2d');
+const ctxT = cT.getContext('2d');
+
+function resizeCanvases() {
+  const pS = document.getElementById('pSpatial');
+  const pT = document.getElementById('pTemporal');
+  cS.width  = pS.clientWidth;  cS.height  = pS.clientHeight;
+  cT.width  = pT.clientWidth;  cT.height  = pT.clientHeight;
+}
+
+window.addEventListener('resize', () => { resizeCanvases(); });
+resizeCanvases();
+
+// ——— Drawing helpers
+function drawGrid(ctx, W, H) {
+  ctx.strokeStyle = 'rgba(0,212,255,0.07)';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < W; x += step) {
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += step) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+}
+
+function drawAxes(ctx, W, H, midY) {
+  // x-axis
+  ctx.strokeStyle = 'rgba(226,232,240,0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(40,midY); ctx.lineTo(W-10,midY); ctx.stroke();
+  // arrow
+  ctx.beginPath(); ctx.moveTo(W-10,midY-5); ctx.lineTo(W-2,midY); ctx.lineTo(W-10,midY+5); ctx.fill();
+  // y-axis
+  ctx.beginPath(); ctx.moveTo(40,H-10); ctx.lineTo(40,10); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(35,12); ctx.lineTo(40,2); ctx.lineTo(45,12); ctx.fill();
+}
+
+function labelAxes(ctx, W, H, midY, xLabel, yLabel, color) {
+  ctx.fillStyle = color || 'rgba(100,116,139,0.8)';
+  ctx.font = "12px 'Space Mono', monospace";
+  ctx.fillText(xLabel, W-38, midY-10);
+  ctx.fillText(yLabel, 48, 18);
+}
+
+// ——— Wave function
+function y(x, time) {
+  const omega = 2*Math.PI*f;
+  const lambda = v/f;
+  const k = 2*Math.PI/lambda;
+  return A * Math.cos(omega*time - dir*k*x);
+}
+
+// ——— Draw spatial snapshot y(x, t0)
+function drawSpatial() {
+  const W = cS.width, H = cS.height;
+  ctxS.clearRect(0,0,W,H);
+  drawGrid(ctxS, W, H);
+
+  const midY = H/2;
+  const margin = 50;
+  const plotW = W - margin - 10;
+
+  // Draw axis fill
+  ctxS.fillStyle = 'rgba(0,212,255,0.02)';
+  ctxS.fillRect(margin, midY - A - 10, plotW, (A+10)*2);
+
+  drawAxes(ctxS, W, H, midY);
+  ctxS.fillStyle = 'rgba(100,116,139,0.6)';
+  labelAxes(ctxS, W, H, midY, 'x', 'y', 'rgba(100,116,139,0.6)');
+
+  // Wave
+  ctxS.beginPath();
+  ctxS.strokeStyle = '#00d4ff';
+  ctxS.lineWidth = 2.5;
+  ctxS.shadowColor = '#00d4ff';
+  ctxS.shadowBlur = 8;
+
+  for (let px = 0; px <= plotW; px++) {
+    const xVal = (px / plotW) * (W - margin); // map pixel to x-coordinate
+    const yVal = y(xVal, t);
+    const screenY = midY - yVal;
+    if (px === 0) ctxS.moveTo(margin + px, screenY);
+    else ctxS.lineTo(margin + px, screenY);
+  }
+  ctxS.stroke();
+  ctxS.shadowBlur = 0;
+
+  // Mark x0 vertical line
+  const x0px = margin + (x0 / (W - margin)) * plotW;
+  ctxS.strokeStyle = 'rgba(255,107,53,0.8)';
+  ctxS.lineWidth = 1.5;
+  ctxS.setLineDash([4,4]);
+  ctxS.beginPath(); ctxS.moveTo(x0px, 10); ctxS.lineTo(x0px, H-10); ctxS.stroke();
+  ctxS.setLineDash([]);
+
+  // Mark the point on wave
+  const yAtX0 = y(x0, t);
+  const pyAtX0 = midY - yAtX0;
+  ctxS.beginPath();
+  ctxS.arc(x0px, pyAtX0, 5, 0, 2*Math.PI);
+  ctxS.fillStyle = '#ff6b35';
+  ctxS.shadowColor = '#ff6b35';
+  ctxS.shadowBlur = 12;
+  ctxS.fill();
+  ctxS.shadowBlur = 0;
+
+  // Label x0
+  ctxS.fillStyle = 'rgba(255,107,53,0.9)';
+  ctxS.font = "11px 'Space Mono'";
+  ctxS.fillText('x₀', x0px + 6, midY + 16);
+
+  // Wavelength indicator
+  const lambda = v/f;
+  const lamPx = (lambda / (W - margin)) * plotW;
+  if (lamPx > 20) {
+    // find a crest near center
+    const omega = 2*Math.PI*f;
+    const k = 2*Math.PI/lambda;
+    // crest at x = (omega*t - dir*k*x) = 0 mod 2pi => x = omega*t / (dir*k)
+    const x_crest0 = dir * omega * t / k;
+    let cx = ((x_crest0 % (W-margin)) + (W-margin)) % (W-margin);
+    if (cx < 30) cx += lambda;
+    if (cx > (W-margin-30)) cx -= lambda;
+    const cxPx = margin + (cx / (W-margin)) * plotW;
+    const cxPx2 = cxPx + lamPx;
+    if (cxPx2 < W-10) {
+      ctxS.strokeStyle = 'rgba(124,252,0,0.5)';
+      ctxS.lineWidth = 1;
+      ctxS.setLineDash([2,3]);
+      const arrowY = midY + A + 18;
+      ctxS.beginPath(); ctxS.moveTo(cxPx, arrowY); ctxS.lineTo(cxPx2, arrowY); ctxS.stroke();
+      ctxS.setLineDash([]);
+      ctxS.fillStyle = 'rgba(124,252,0,0.8)';
+      ctxS.font = "10px 'Space Mono'";
+      ctxS.fillText('λ', (cxPx+cxPx2)/2 - 4, arrowY - 4);
+    }
+  }
+
+  // t0 readout
+  ctxS.fillStyle = 'rgba(100,116,139,0.7)';
+  ctxS.font = "10px 'Space Mono'";
+  ctxS.fillText('t₀ = ' + t.toFixed(2) + ' s', W-110, H-12);
+}
+
+// ——— Draw temporal trace y(x0, t) — scrolling history
+const histLen = 500;
+const history = new Float32Array(histLen);
+let histHead = 0;
+let histCount = 0;
+
+function pushHistory(val) {
+  history[histHead] = val;
+  histHead = (histHead + 1) % histLen;
+  if (histCount < histLen) histCount++;
+}
+
+function drawTemporal() {
+  const W = cT.width, H = cT.height;
+  ctxT.clearRect(0,0,W,H);
+  drawGrid(ctxT, W, H);
+
+  const midY = H/2;
+  const margin = 50;
+  const plotW = W - margin - 10;
+
+  ctxT.fillStyle = 'rgba(255,107,53,0.02)';
+  ctxT.fillRect(margin, midY - A - 10, plotW, (A+10)*2);
+
+  drawAxes(ctxT, W, H, midY);
+  ctxT.fillStyle = 'rgba(100,116,139,0.6)';
+  ctxT.font = "12px 'Space Mono', monospace";
+  ctxT.fillText('t', W-22, midY-10);
+  ctxT.fillText('y', 48, 18);
+
+  // draw history as wave
+  if (histCount < 2) return;
+
+  // Le point courant est TOUJOURS à l'extrémité droite.
+  // On affiche les plotW derniers échantillons : 1 échantillon = 1 pixel.
+  const curPx = margin + plotW;
+  const nDraw = Math.min(histCount, plotW); // nb de pixels à tracer
+
+  ctxT.beginPath();
+  ctxT.strokeStyle = '#ff6b35';
+  ctxT.lineWidth = 2.5;
+  ctxT.shadowColor = '#ff6b35';
+  ctxT.shadowBlur = 8;
+
+  for (let i = 0; i < nDraw; i++) {
+    // i=0 → le plus ancien affiché, i=nDraw-1 → le plus récent (à droite)
+    const idx = (histHead - nDraw + i + histLen) % histLen;
+    const px = curPx - (nDraw - 1 - i); // décale vers la gauche
+    const screenY = midY - history[idx];
+    if (i === 0) ctxT.moveTo(px, screenY);
+    else ctxT.lineTo(px, screenY);
+  }
+  ctxT.stroke();
+  ctxT.shadowBlur = 0;
+
+  // Point courant fixe à droite
+  const curVal = y(x0, t);
+  ctxT.beginPath();
+  ctxT.arc(curPx, midY - curVal, 5, 0, 2*Math.PI);
+  ctxT.fillStyle = '#ff6b35';
+  ctxT.shadowColor = '#ff6b35';
+  ctxT.shadowBlur = 14;
+  ctxT.fill();
+  ctxT.shadowBlur = 0;
+
+  // Period indicator : T en pixels = f * plotW / (histLen * ~60fps) → utiliser dt réel
+  // On stocke le nb de frames par seconde réel via dtSum
+  const pxPerSec = 60; // 1 frame ≈ 1 px, ~60 fps → 60 px/s
+  const T = 1/f;
+  const Tpx = T * pxPerSec;
+  if (Tpx > 20 && Tpx < plotW * 0.9) {
+    const arrowY = midY + A + 18;
+    ctxT.strokeStyle = 'rgba(124,252,0,0.5)';
+    ctxT.lineWidth = 1;
+    ctxT.setLineDash([2,3]);
+    ctxT.beginPath(); ctxT.moveTo(curPx - Tpx, arrowY); ctxT.lineTo(curPx, arrowY); ctxT.stroke();
+    ctxT.setLineDash([]);
+    ctxT.fillStyle = 'rgba(124,252,0,0.8)';
+    ctxT.font = "10px 'Space Mono'";
+    ctxT.fillText('T', curPx - Tpx/2 - 4, arrowY - 4);
+  }
+
+  // readout
+  document.getElementById('rVal').textContent = y(x0, t).toFixed(1) + ' u.a.';
+}
+
+// ——— Animation loop
+function loop(ts) {
+  if (!playing) return;
+  if (lastTime === null) lastTime = ts;
+  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+  lastTime = ts;
+
+  t += dt;
+
+  const curVal = y(x0, t);
+  pushHistory(curVal);
+
+  drawSpatial();
+  drawTemporal();
+
+  animId = requestAnimationFrame(loop);
+}
+
+// Init
+updateParam();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
